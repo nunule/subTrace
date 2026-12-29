@@ -28,7 +28,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -53,7 +54,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -66,14 +66,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.local.PresetFeedStore
 import com.example.data.model.BillingCycle
@@ -81,9 +85,10 @@ import com.example.data.model.CurrencyManager
 import com.example.data.model.PresetCatalog
 import com.example.data.model.PresetFeed
 import com.example.data.model.PresetService
+import com.example.ui.theme.highContrastOnColor
 import com.example.util.appStrings
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PresetFeedSubscriptionSheet(
     sheetState: SheetState,
@@ -101,12 +106,67 @@ fun PresetFeedSubscriptionSheet(
     onClearUrlError: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val strings = appStrings()
     val dialogTopInset = WindowInsets.safeDrawing
         .only(WindowInsetsSides.Top)
         .asPaddingValues()
         .calculateTopPadding()
     val effectiveTopPadding = maxOf(topSafeInset, dialogTopInset) + 12.dp
+    val sheetShape = MaterialTheme.shapes.extraLarge.copy(
+        bottomStart = CornerSize(0.dp),
+        bottomEnd = CornerSize(0.dp)
+    )
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        modifier = Modifier
+            .padding(top = effectiveTopPadding)
+            .testTag("preset_feed_sheet"),
+        dragHandle = { BottomSheetDefaults.DragHandle() },
+        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
+        shape = sheetShape,
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        PresetFeedsContent(
+            feeds = feeds,
+            subscribedIds = subscribedIds,
+            newlySubscribedIds = newlySubscribedIds,
+            isFetchingUrl = isFetchingUrl,
+            urlError = urlError,
+            showSheetHeader = true,
+            onToggleFeed = onToggleFeed,
+            onAddCustomPreset = onAddCustomPreset,
+            onSubscribeUrl = onSubscribeUrl,
+            onRefreshUrlFeed = onRefreshUrlFeed,
+            onDeleteCustomFeed = onDeleteCustomFeed,
+            onClearUrlError = onClearUrlError,
+            onDismiss = onDismiss,
+            modifier = Modifier
+                .navigationBarsPadding()
+                .imePadding()
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun PresetFeedsContent(
+    feeds: List<PresetFeed>,
+    subscribedIds: Set<String>,
+    newlySubscribedIds: Set<String>,
+    isFetchingUrl: Boolean,
+    urlError: String?,
+    showSheetHeader: Boolean = false,
+    onToggleFeed: (PresetFeed, Boolean) -> Unit,
+    onAddCustomPreset: (PresetService) -> Unit,
+    onSubscribeUrl: (String) -> Unit,
+    onRefreshUrlFeed: (PresetFeed) -> Unit,
+    onDeleteCustomFeed: (PresetFeed) -> Unit,
+    onClearUrlError: () -> Unit,
+    onDismiss: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    val strings = appStrings()
 
     val totalSubscribedPresets = remember(feeds, subscribedIds) {
         feeds.filter { subscribedIds.contains(it.id) }.sumOf { it.items.size }
@@ -118,29 +178,20 @@ fun PresetFeedSubscriptionSheet(
     var showAddPanel by remember { mutableStateOf(false) }
     var selectedTab by remember { mutableIntStateOf(0) }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        modifier = Modifier
-            .padding(top = effectiveTopPadding)
-            .testTag("preset_feed_sheet"),
-        dragHandle = { BottomSheetDefaults.DragHandle() },
-        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surface
+    LazyColumn(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .testTag("preset_feeds_lazy_column"),
+        contentPadding = PaddingValues(
+            top = if (showSheetHeader) 0.dp else 8.dp,
+            bottom = 24.dp
+        ),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .navigationBarsPadding()
-                .imePadding()
-                .testTag("preset_feeds_lazy_column"),
-            contentPadding = PaddingValues(bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            item(key = "header") {
-                Column(modifier = Modifier.fillMaxWidth()) {
+        item(key = "header") {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                if (showSheetHeader) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -153,7 +204,7 @@ fun PresetFeedSubscriptionSheet(
                             Box(
                                 modifier = Modifier
                                     .size(36.dp)
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .clip(MaterialTheme.shapes.small)
                                     .background(MaterialTheme.colorScheme.primaryContainer),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -165,163 +216,168 @@ fun PresetFeedSubscriptionSheet(
                                 )
                             }
                             Spacer(modifier = Modifier.width(10.dp))
-                            Text(
+                            SectionHeading(
                                 text = strings.getString(R.string.feeds_sheet_title),
                                 style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        IconButton(
-                            onClick = onDismiss,
-                            modifier = Modifier.testTag("close_preset_feeds_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = strings.getString(R.string.action_close)
-                            )
-                        }
-                    }
-
-                    Text(
-                        text = strings.getString(R.string.feeds_sheet_subtitle),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)
-                        ) {
-                            Text(
-                                text = strings.getString(
-                                    R.string.feeds_stats_summary,
-                                    subscribedCount,
-                                    feeds.size,
-                                    totalSubscribedPresets
-                                ),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                fontWeight = FontWeight.Medium,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                            )
-                        }
-
-                        OutlinedButton(
-                            onClick = { showAddPanel = !showAddPanel },
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.testTag("toggle_add_feed_panel_button")
-                        ) {
-                            Icon(
-                                imageVector = if (showAddPanel) Icons.Default.Close else Icons.Default.Add,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = if (showAddPanel) strings.getString(R.string.action_cancel)
-                                else strings.getString(R.string.feeds_add_button),
-                                fontSize = 12.sp,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                }
-            }
-
-            item(key = "add_panel") {
-                AnimatedVisibility(visible = showAddPanel) {
-                    Card(
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-                        ),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 2.dp, bottom = 4.dp)
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            TabRow(selectedTabIndex = selectedTab) {
-                                Tab(
-                                    selected = selectedTab == 0,
-                                    onClick = {
-                                        selectedTab = 0
-                                        onClearUrlError()
-                                    },
-                                    text = {
-                                        Text(
-                                            strings.getString(R.string.feeds_tab_custom),
-                                            fontSize = 13.sp,
-                                            maxLines = 1
-                                        )
-                                    },
-                                    modifier = Modifier.testTag("feed_tab_custom")
-                                )
-                                Tab(
-                                    selected = selectedTab == 1,
-                                    onClick = {
-                                        selectedTab = 1
-                                        onClearUrlError()
-                                    },
-                                    text = {
-                                        Text(
-                                            strings.getString(R.string.feeds_tab_url),
-                                            fontSize = 13.sp,
-                                            maxLines = 1
-                                        )
-                                    },
-                                    modifier = Modifier.testTag("feed_tab_url")
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.height(12.dp))
-
-                            if (selectedTab == 0) {
-                                CustomPresetForm(
-                                    onAdd = { preset ->
-                                        onAddCustomPreset(preset)
-                                        showAddPanel = false
-                                    }
-                                )
-                            } else {
-                                UrlFeedForm(
-                                    isFetching = isFetchingUrl,
-                                    errorText = urlError,
-                                    onClearError = onClearUrlError,
-                                    onSubscribe = onSubscribeUrl
+                        if (onDismiss != null) {
+                            IconButton(
+                                onClick = onDismiss,
+                                modifier = Modifier.testTag("close_preset_feeds_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = strings.getString(R.string.action_close)
                                 )
                             }
                         }
                     }
+                    Spacer(modifier = Modifier.height(4.dp))
                 }
-            }
 
-            items(items = feeds, key = { it.id }) { feed ->
-                val isSubscribed = subscribedIds.contains(feed.id)
-                val isNew = newlySubscribedIds.contains(feed.id)
-                FeedSubscriptionCard(
-                    feed = feed,
-                    isSubscribed = isSubscribed,
-                    isNew = isNew,
-                    onToggle = { checked -> onToggleFeed(feed, checked) },
-                    onRefresh = if (!feed.feedUrl.isNullOrBlank()) {
-                        { onRefreshUrlFeed(feed) }
-                    } else null,
-                    onDelete = if (!feed.isBuiltIn) {
-                        { onDeleteCustomFeed(feed) }
-                    } else null
+                Text(
+                    text = strings.getString(R.string.feeds_sheet_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        shape = MaterialTheme.shapes.small,
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        modifier = Modifier.weight(1f, fill = false)
+                    ) {
+                        Text(
+                            text = strings.getString(
+                                R.string.feeds_stats_summary,
+                                subscribedCount,
+                                feeds.size,
+                                totalSubscribedPresets
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(8.dp))
+
+                    OutlinedButton(
+                        onClick = { showAddPanel = !showAddPanel },
+                        shape = MaterialTheme.shapes.small,
+                        modifier = Modifier.testTag("toggle_add_feed_panel_button")
+                    ) {
+                        Icon(
+                            imageVector = if (showAddPanel) Icons.Default.Close else Icons.Default.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = if (showAddPanel) strings.getString(R.string.action_cancel)
+                            else strings.getString(R.string.feeds_add_button),
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1
+                        )
+                    }
+                }
             }
+        }
+
+        item(key = "add_panel") {
+            AnimatedVisibility(visible = showAddPanel) {
+                Card(
+                    shape = MaterialTheme.shapes.medium,
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                    ),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 2.dp, bottom = 4.dp)
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        TabRow(selectedTabIndex = selectedTab) {
+                            Tab(
+                                selected = selectedTab == 0,
+                                onClick = {
+                                    selectedTab = 0
+                                    onClearUrlError()
+                                },
+                                text = {
+                                    Text(
+                                        text = strings.getString(R.string.feeds_tab_custom),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        maxLines = 1
+                                    )
+                                },
+                                modifier = Modifier.testTag("feed_tab_custom")
+                            )
+                            Tab(
+                                selected = selectedTab == 1,
+                                onClick = {
+                                    selectedTab = 1
+                                    onClearUrlError()
+                                },
+                                text = {
+                                    Text(
+                                        text = strings.getString(R.string.feeds_tab_url),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        maxLines = 1
+                                    )
+                                },
+                                modifier = Modifier.testTag("feed_tab_url")
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        if (selectedTab == 0) {
+                            CustomPresetForm(
+                                onAdd = { preset ->
+                                    onAddCustomPreset(preset)
+                                    showAddPanel = false
+                                }
+                            )
+                        } else {
+                            UrlFeedForm(
+                                isFetching = isFetchingUrl,
+                                errorText = urlError,
+                                onClearError = onClearUrlError,
+                                onSubscribe = onSubscribeUrl
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        items(items = feeds, key = { it.id }) { feed ->
+            val isSubscribed = subscribedIds.contains(feed.id)
+            val isNew = newlySubscribedIds.contains(feed.id)
+            FeedSubscriptionCard(
+                feed = feed,
+                isSubscribed = isSubscribed,
+                isNew = isNew,
+                onToggle = { checked -> onToggleFeed(feed, checked) },
+                onRefresh = if (!feed.feedUrl.isNullOrBlank()) {
+                    { onRefreshUrlFeed(feed) }
+                } else null,
+                onDelete = if (!feed.isBuiltIn) {
+                    { onDeleteCustomFeed(feed) }
+                } else null
+            )
         }
     }
 }
@@ -338,66 +394,65 @@ private fun FeedSubscriptionCard(
     val strings = appStrings()
     val primaryColor = MaterialTheme.colorScheme.primary
     val accentColor = remember(feed.accentColorHex, primaryColor) {
-        try {
-            Color(android.graphics.Color.parseColor(feed.accentColorHex))
-        } catch (_: Exception) {
-            primaryColor
-        }
+        runCatching { Color(android.graphics.Color.parseColor(feed.accentColorHex)) }
+            .getOrDefault(primaryColor)
     }
+    val iconFg = highContrastOnColor(accentColor)
 
     Card(
-        shape = RoundedCornerShape(16.dp),
+        shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(
             containerColor = if (isSubscribed) {
-                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.22f)
+                MaterialTheme.colorScheme.surfaceContainerHigh
             } else {
-                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
+                MaterialTheme.colorScheme.surfaceContainerLow
             }
         ),
         border = BorderStroke(
-            1.dp,
-            if (isSubscribed) accentColor.copy(alpha = 0.45f)
-            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+            width = if (isSubscribed) 1.5.dp else 1.dp,
+            color = if (isSubscribed) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.outlineVariant
         ),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("feed_card_${feed.id}")
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(accentColor.copy(alpha = 0.14f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (!feed.iconUrl.isNullOrBlank()) {
-                        SubscriptionIcon(
-                            iconKey = feed.iconKey,
-                            iconUrl = feed.iconUrl,
-                            contentDescription = strings.feedTitle(feed),
-                            tint = accentColor,
-                            modifier = Modifier.size(28.dp),
-                            cornerRadius = 8.dp
-                        )
-                    } else {
-                        Icon(
-                            imageVector = if (!feed.feedUrl.isNullOrBlank()) Icons.Default.Link
-                            else IconProvider.getIcon(feed.iconKey),
-                            contentDescription = null,
-                            tint = accentColor,
-                            modifier = Modifier.size(22.dp)
-                        )
+            AccessibleSwitchRow(
+                title = strings.feedTitle(feed),
+                description = strings.feedDescription(feed),
+                checked = isSubscribed,
+                onCheckedChange = onToggle,
+                modifier = Modifier.testTag("feed_switch_${feed.id}"),
+                leadingContent = {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(MaterialTheme.shapes.small)
+                            .background(accentColor),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (!feed.iconUrl.isNullOrBlank()) {
+                            SubscriptionIcon(
+                                iconKey = feed.iconKey,
+                                iconUrl = feed.iconUrl,
+                                contentDescription = null,
+                                tint = iconFg,
+                                modifier = Modifier.size(44.dp),
+                                shape = MaterialTheme.shapes.small
+                            )
+                        } else {
+                            Icon(
+                                imageVector = if (!feed.feedUrl.isNullOrBlank()) Icons.Default.Link
+                                else IconProvider.getIcon(feed.iconKey),
+                                contentDescription = null,
+                                tint = iconFg,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
                     }
-                }
-
-                Spacer(modifier = Modifier.width(12.dp))
-
-                Column(modifier = Modifier.weight(1f)) {
+                },
+                titleContent = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = strings.feedTitle(feed),
@@ -411,14 +466,13 @@ private fun FeedSubscriptionCard(
                         if (isNew) {
                             Spacer(modifier = Modifier.width(6.dp))
                             Surface(
-                                shape = RoundedCornerShape(6.dp),
+                                shape = MaterialTheme.shapes.extraSmall,
                                 color = MaterialTheme.colorScheme.primary
                             ) {
                                 Text(
                                     text = strings.getString(R.string.feeds_badge_new),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onPrimary,
-                                    fontSize = 9.sp,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
                                 )
@@ -427,7 +481,7 @@ private fun FeedSubscriptionCard(
                         if (!feed.isBuiltIn) {
                             Spacer(modifier = Modifier.width(6.dp))
                             Surface(
-                                shape = RoundedCornerShape(6.dp),
+                                shape = MaterialTheme.shapes.extraSmall,
                                 color = MaterialTheme.colorScheme.tertiaryContainer
                             ) {
                                 Text(
@@ -438,33 +492,13 @@ private fun FeedSubscriptionCard(
                                     },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                    fontSize = 9.sp,
                                     modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
                                 )
                             }
                         }
                     }
-
-                    Spacer(modifier = Modifier.height(2.dp))
-
-                    Text(
-                        text = strings.feedDescription(feed),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        fontSize = 11.sp
-                    )
                 }
-
-                Spacer(modifier = Modifier.width(8.dp))
-
-                Switch(
-                    checked = isSubscribed,
-                    onCheckedChange = onToggle,
-                    modifier = Modifier.testTag("feed_switch_${feed.id}")
-                )
-            }
+            )
 
             Spacer(modifier = Modifier.height(10.dp))
 
@@ -482,19 +516,13 @@ private fun FeedSubscriptionCard(
                 ) {
                     feed.items.take(4).forEach { item ->
                         val itemColor = remember(item.colorHex, primaryColor) {
-                            try {
-                                Color(android.graphics.Color.parseColor(item.colorHex))
-                            } catch (_: Exception) {
-                                primaryColor
-                            }
+                            runCatching { Color(android.graphics.Color.parseColor(item.colorHex)) }
+                                .getOrDefault(primaryColor)
                         }
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
-                            border = BorderStroke(
-                                1.dp,
-                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                            )
+                            shape = MaterialTheme.shapes.extraSmall,
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
@@ -506,13 +534,13 @@ private fun FeedSubscriptionCard(
                                     contentDescription = null,
                                     tint = itemColor,
                                     modifier = Modifier.size(14.dp),
-                                    cornerRadius = 3.dp
+                                    shape = MaterialTheme.shapes.extraSmall
                                 )
-                                Spacer(modifier = Modifier.width(3.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
                                 Text(
                                     text = strings.presetDisplayName(item.name),
                                     style = MaterialTheme.typography.labelSmall,
-                                    fontSize = 10.sp,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1
                                 )
                             }
@@ -521,8 +549,7 @@ private fun FeedSubscriptionCard(
                     Text(
                         text = strings.getString(R.string.feeds_item_count, feed.items.size),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.outline,
-                        fontSize = 10.sp
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
@@ -572,6 +599,9 @@ private fun CustomPresetForm(
     var iconUrlError by remember { mutableStateOf<String?>(null) }
     var nameError by remember { mutableStateOf<String?>(null) }
 
+    val nameFocusRequester = remember { FocusRequester() }
+    val iconUrlFocusRequester = remember { FocusRequester() }
+
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             value = presetName,
@@ -581,11 +611,20 @@ private fun CustomPresetForm(
             },
             label = { Text(strings.getString(R.string.feeds_custom_name_label)) },
             isError = nameError != null,
-            supportingText = nameError?.let { msg -> { Text(msg) } },
+            supportingText = nameError?.let { msg ->
+                {
+                    LiveRegionText(
+                        text = msg,
+                        mode = LiveRegionMode.Assertive,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
             singleLine = true,
-            shape = RoundedCornerShape(12.dp),
+            shape = MaterialTheme.shapes.small,
             modifier = Modifier
                 .fillMaxWidth()
+                .focusRequester(nameFocusRequester)
                 .testTag("custom_preset_name_input")
         )
 
@@ -600,7 +639,7 @@ private fun CustomPresetForm(
             prefix = { Text("${CurrencyManager.getSymbol(currency)} ") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             singleLine = true,
-            shape = RoundedCornerShape(12.dp),
+            shape = MaterialTheme.shapes.small,
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("custom_preset_amount_input")
@@ -618,43 +657,47 @@ private fun CustomPresetForm(
                 FilterChip(
                     selected = currency == curr.code,
                     onClick = { currency = curr.code },
-                    label = { Text(curr.code, fontSize = 11.sp) }
+                    label = { Text(curr.code, style = MaterialTheme.typography.labelSmall) },
+                    shape = MaterialTheme.shapes.small
                 )
             }
         }
 
         FormSectionLabel(text = strings.getString(R.string.sheet_cycle_label))
-        Row(
+        FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
                 .selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             BillingCycle.entries.forEach { c ->
                 FilterChip(
                     selected = cycle == c,
                     onClick = { cycle = c },
-                    label = { Text(strings.cycleLabel(c), fontSize = 11.sp) }
+                    label = { Text(strings.cycleLabel(c), style = MaterialTheme.typography.labelSmall) },
+                    shape = MaterialTheme.shapes.small
                 )
             }
         }
 
         FormSectionLabel(text = strings.getString(R.string.sheet_category_label))
-        Row(
+        FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
                 .selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             PresetCatalog.categories.filter { it != "全部" }.forEach { cat ->
                 FilterChip(
                     selected = category == cat,
                     onClick = { category = cat },
-                    label = { Text(strings.categoryLabel(cat), fontSize = 11.sp) },
+                    label = { Text(strings.categoryLabel(cat), style = MaterialTheme.typography.labelSmall) },
+                    shape = MaterialTheme.shapes.small,
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 )
             }
@@ -690,12 +733,15 @@ private fun CustomPresetForm(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            val colorLabelPrefix = strings.getString(R.string.sheet_color_label)
+            val primaryColor = MaterialTheme.colorScheme.primary
             PresetCatalog.accentColors.take(7).forEach { hex ->
-                val parsed = remember(hex) { Color(android.graphics.Color.parseColor(hex)) }
+                val parsed = remember(hex, primaryColor) {
+                    runCatching { Color(android.graphics.Color.parseColor(hex)) }
+                        .getOrDefault(primaryColor)
+                }
                 SelectableColorSwatch(
                     color = parsed,
-                    contentDescription = "$colorLabelPrefix $hex",
+                    contentDescription = strings.colorName(hex),
                     selected = colorHex.equals(hex, ignoreCase = true),
                     onClick = { colorHex = hex },
                     visualSize = 28.dp,
@@ -715,9 +761,10 @@ private fun CustomPresetForm(
             label = { Text(strings.getString(R.string.feeds_icon_url_label)) },
             placeholder = { Text("https://example.com/icon.png") },
             leadingIcon = {
-                val previewTint = remember(colorHex) {
+                val primaryColor = MaterialTheme.colorScheme.primary
+                val previewTint = remember(colorHex, primaryColor) {
                     runCatching { Color(android.graphics.Color.parseColor(colorHex)) }
-                        .getOrDefault(Color(0xFF6366F1))
+                        .getOrDefault(primaryColor)
                 }
                 SubscriptionIcon(
                     iconKey = iconKey,
@@ -725,15 +772,24 @@ private fun CustomPresetForm(
                     contentDescription = null,
                     tint = previewTint,
                     modifier = Modifier.size(22.dp),
-                    cornerRadius = 5.dp
+                    shape = MaterialTheme.shapes.extraSmall
                 )
             },
             isError = iconUrlError != null,
-            supportingText = iconUrlError?.let { msg -> { Text(msg) } },
+            supportingText = iconUrlError?.let { msg ->
+                {
+                    LiveRegionText(
+                        text = msg,
+                        mode = LiveRegionMode.Assertive,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
             singleLine = true,
-            shape = RoundedCornerShape(12.dp),
+            shape = MaterialTheme.shapes.small,
             modifier = Modifier
                 .fillMaxWidth()
+                .focusRequester(iconUrlFocusRequester)
                 .testTag("custom_preset_icon_url_input")
         )
 
@@ -742,6 +798,7 @@ private fun CustomPresetForm(
                 val trimmed = presetName.trim()
                 if (trimmed.isEmpty()) {
                     nameError = strings.getString(R.string.error_name_required)
+                    runCatching { nameFocusRequester.requestFocus() }
                     return@Button
                 }
                 val rawIconUrl = iconUrlText.trim()
@@ -750,6 +807,7 @@ private fun CustomPresetForm(
                 } else {
                     PresetFeedStore.sanitizeIconUrl(rawIconUrl) ?: run {
                         iconUrlError = strings.getString(R.string.feeds_icon_url_error)
+                        runCatching { iconUrlFocusRequester.requestFocus() }
                         return@Button
                     }
                 }
@@ -767,7 +825,7 @@ private fun CustomPresetForm(
                     )
                 )
             },
-            shape = RoundedCornerShape(12.dp),
+            shape = CircleShape,
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("save_custom_preset_button")
@@ -789,6 +847,7 @@ private fun UrlFeedForm(
     val strings = appStrings()
     var urlInput by remember { mutableStateOf("") }
     var localError by remember { mutableStateOf<String?>(null) }
+    val urlFocusRequester = remember { FocusRequester() }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
@@ -802,18 +861,26 @@ private fun UrlFeedForm(
             placeholder = { Text("https://example.com/presets.json") },
             singleLine = true,
             isError = localError != null || errorText != null,
-            supportingText = (localError ?: errorText)?.let { msg -> { Text(msg) } },
-            shape = RoundedCornerShape(12.dp),
+            supportingText = (localError ?: errorText)?.let { msg ->
+                {
+                    LiveRegionText(
+                        text = msg,
+                        mode = LiveRegionMode.Assertive,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
+            shape = MaterialTheme.shapes.small,
             modifier = Modifier
                 .fillMaxWidth()
+                .focusRequester(urlFocusRequester)
                 .testTag("feed_url_input")
         )
 
         Text(
             text = strings.getString(R.string.feeds_url_hint),
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 11.sp
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
         Button(
@@ -821,24 +888,30 @@ private fun UrlFeedForm(
                 val trimmed = urlInput.trim()
                 if (!trimmed.startsWith("https://", ignoreCase = true) || trimmed.length < 12) {
                     localError = strings.getString(R.string.feeds_url_error_invalid)
+                    runCatching { urlFocusRequester.requestFocus() }
                     return@Button
                 }
                 onSubscribe(trimmed)
             },
             enabled = !isFetching,
-            shape = RoundedCornerShape(12.dp),
+            shape = CircleShape,
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("subscribe_url_feed_button")
         ) {
             if (isFetching) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(16.dp),
-                    strokeWidth = 2.dp,
-                    color = MaterialTheme.colorScheme.onPrimary
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(strings.getString(R.string.feeds_url_fetching))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(strings.getString(R.string.feeds_url_fetching))
+                }
             } else {
                 Icon(Icons.Default.Link, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
