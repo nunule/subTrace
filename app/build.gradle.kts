@@ -28,8 +28,8 @@ android {
     create("release") {
       val keystorePath = System.getenv("KEYSTORE_PATH") ?: "${rootDir}/my-upload-key.jks"
       storeFile = file(keystorePath)
-      storePassword = System.getenv("STORE_PASSWORD")
-      keyAlias = "upload"
+      storePassword = System.getenv("STORE_PASSWORD") ?: System.getenv("KEYSTORE_PASSWORD")
+      keyAlias = System.getenv("KEY_ALIAS") ?: "upload"
       keyPassword = System.getenv("KEY_PASSWORD")
     }
     create("debugConfig") {
@@ -47,12 +47,21 @@ android {
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
-      signingConfig = signingConfigs.getByName("release")
+      val releaseSigningConfig = signingConfigs.getByName("release")
+      if (releaseSigningConfig.storeFile?.exists() == true) {
+        signingConfig = releaseSigningConfig
+      }
     }
     debug {
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
-      signingConfig = signingConfigs.getByName("debugConfig")
+      val debugSigningConfig = signingConfigs.getByName("debugConfig")
+      signingConfig =
+        if (debugSigningConfig.storeFile?.exists() == true) {
+          debugSigningConfig
+        } else {
+          signingConfigs.getByName("debug")
+        }
     }
   }
   compileOptions {
