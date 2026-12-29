@@ -1,6 +1,26 @@
 package com.example
 
 import android.content.Context
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.AppDatabase
@@ -11,10 +31,15 @@ import com.example.data.model.PresetCatalog
 import com.example.data.model.PresetFeedCatalog
 import com.example.data.model.PresetService
 import com.example.data.model.Subscription
+import com.example.ui.components.AccessibleColorSwatch
+import com.example.ui.components.AccessibleIconTile
+import com.example.ui.components.PresetFeedsContent
 import com.example.util.AppLanguage
 import com.example.util.ExcelExporter
+import com.example.util.LocalAppResources
 import com.example.util.LocalizationManager
 import com.example.util.NotificationHelper
+import org.junit.Rule
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipInputStream
@@ -34,6 +59,9 @@ import java.util.TimeZone
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class ExampleRobolectricTest {
+
+    @get:Rule
+    val composeTestRule = createComposeRule()
 
     @Test
     fun `read string from context`() {
@@ -487,5 +515,121 @@ class ExampleRobolectricTest {
         } finally {
             helper.close()
         }
+    }
+
+    @Test
+    fun `custom preset form renders all five localized section headings in english`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val resources = LocalizationManager.createLocalizedResources(context, AppLanguage.EN)
+
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalAppResources provides resources) {
+                MaterialTheme {
+                    PresetFeedsContent(
+                        feeds = PresetFeedCatalog.builtInFeeds,
+                        subscribedIds = PresetFeedCatalog.defaultSubscribedIds,
+                        newlySubscribedIds = emptySet(),
+                        isFetchingUrl = false,
+                        urlError = null,
+                        onToggleFeed = { _, _ -> },
+                        onAddCustomPreset = {},
+                        onSubscribeUrl = {},
+                        onRefreshUrlFeed = {},
+                        onDeleteCustomFeed = {},
+                        onClearUrlError = {}
+                    )
+                }
+            }
+        }
+
+        composeTestRule.onNodeWithTag("toggle_add_feed_panel_button").performClick()
+        composeTestRule.waitForIdle()
+
+        listOf(
+            R.string.sheet_currency_label,
+            R.string.sheet_cycle_label,
+            R.string.sheet_category_label,
+            R.string.sheet_icon_label,
+            R.string.sheet_color_label
+        ).forEach { resId ->
+            composeTestRule.onNodeWithText(resources.getString(resId)).assertExists()
+        }
+    }
+
+    @Test
+    fun `custom preset form renders all five localized section headings in chinese`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val resources = LocalizationManager.createLocalizedResources(context, AppLanguage.ZH)
+
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalAppResources provides resources) {
+                MaterialTheme {
+                    PresetFeedsContent(
+                        feeds = PresetFeedCatalog.builtInFeeds,
+                        subscribedIds = PresetFeedCatalog.defaultSubscribedIds,
+                        newlySubscribedIds = emptySet(),
+                        isFetchingUrl = false,
+                        urlError = null,
+                        onToggleFeed = { _, _ -> },
+                        onAddCustomPreset = {},
+                        onSubscribeUrl = {},
+                        onRefreshUrlFeed = {},
+                        onDeleteCustomFeed = {},
+                        onClearUrlError = {}
+                    )
+                }
+            }
+        }
+
+        composeTestRule.onNodeWithTag("toggle_add_feed_panel_button").performClick()
+        composeTestRule.waitForIdle()
+
+        listOf(
+            R.string.sheet_currency_label,
+            R.string.sheet_cycle_label,
+            R.string.sheet_category_label,
+            R.string.sheet_icon_label,
+            R.string.sheet_color_label
+        ).forEach { resId ->
+            composeTestRule.onNodeWithText(resources.getString(resId)).assertExists()
+        }
+    }
+
+    @Test
+    fun `shared icon and color selectors meet 48dp touch target bounds and toggle selection`() {
+        composeTestRule.setContent {
+            MaterialTheme {
+                var iconSelected by remember { mutableStateOf(false) }
+                var colorSelected by remember { mutableStateOf(false) }
+                Row {
+                    AccessibleIconTile(
+                        icon = Icons.Default.MusicNote,
+                        label = "Music",
+                        selected = iconSelected,
+                        onClick = { iconSelected = true },
+                        modifier = Modifier.testTag("shared_icon_tile")
+                    )
+                    AccessibleColorSwatch(
+                        color = Color(0xFF6366F1),
+                        colorName = "Indigo",
+                        selected = colorSelected,
+                        onClick = { colorSelected = true },
+                        modifier = Modifier.testTag("shared_color_swatch")
+                    )
+                }
+            }
+        }
+
+        composeTestRule.onNodeWithTag("shared_icon_tile")
+            .assertWidthIsAtLeast(48.dp)
+            .assertHeightIsAtLeast(48.dp)
+            .performClick()
+            .assertIsSelected()
+
+        composeTestRule.onNodeWithTag("shared_color_swatch")
+            .assertWidthIsAtLeast(48.dp)
+            .assertHeightIsAtLeast(48.dp)
+            .performClick()
+            .assertIsSelected()
     }
 }

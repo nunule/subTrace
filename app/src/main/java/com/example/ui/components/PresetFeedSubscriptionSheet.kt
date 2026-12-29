@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -23,12 +24,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
@@ -176,199 +178,214 @@ fun PresetFeedsContent(
     var showAddPanel by remember { mutableStateOf(false) }
     var selectedTab by remember { mutableIntStateOf(0) }
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
-            .padding(top = if (showSheetHeader) 0.dp else 8.dp, bottom = 24.dp)
-    ) {
-        if (showSheetHeader) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(MaterialTheme.shapes.small)
-                            .background(MaterialTheme.colorScheme.primaryContainer),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.RssFeed,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(10.dp))
-                    SectionHeading(
-                        text = strings.getString(R.string.feeds_sheet_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                if (onDismiss != null) {
-                    IconButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.testTag("close_preset_feeds_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = strings.getString(R.string.action_close)
-                        )
-                    }
-                }
-            }
-            Spacer(modifier = Modifier.height(4.dp))
-        }
-
-        Text(
-            text = strings.getString(R.string.feeds_sheet_subtitle),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+    Box(modifier = modifier.fillMaxWidth()) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("preset_feeds_lazy_column"),
+            contentPadding = PaddingValues(
+                start = 20.dp,
+                end = 20.dp,
+                top = if (showSheetHeader) 0.dp else 8.dp,
+                bottom = 24.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Surface(
-                shape = MaterialTheme.shapes.small,
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                modifier = Modifier.weight(1f, fill = false)
-            ) {
-                Text(
-                    text = strings.getString(
-                        R.string.feeds_stats_summary,
-                        subscribedCount,
-                        feeds.size,
-                        totalSubscribedPresets
-                    ),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                )
-            }
-
-            Spacer(modifier = Modifier.width(8.dp))
-
-            OutlinedButton(
-                onClick = { showAddPanel = !showAddPanel },
-                shape = MaterialTheme.shapes.small,
-                modifier = Modifier.testTag("toggle_add_feed_panel_button")
-            ) {
-                Icon(
-                    imageVector = if (showAddPanel) Icons.Default.Close else Icons.Default.Add,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = if (showAddPanel) strings.getString(R.string.action_cancel)
-                    else strings.getString(R.string.feeds_add_button),
-                    style = MaterialTheme.typography.labelMedium,
-                    maxLines = 1
-                )
-            }
-        }
-
-        AnimatedVisibility(visible = showAddPanel) {
-            Card(
-                shape = MaterialTheme.shapes.medium,
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                ),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 12.dp)
-            ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    TabRow(selectedTabIndex = selectedTab) {
-                        Tab(
-                            selected = selectedTab == 0,
-                            onClick = {
-                                selectedTab = 0
-                                onClearUrlError()
-                            },
-                            text = {
-                                Text(
-                                    text = strings.getString(R.string.feeds_tab_custom),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    maxLines = 1
+            item(key = "header") {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    if (showSheetHeader) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(MaterialTheme.shapes.small)
+                                        .background(MaterialTheme.colorScheme.primaryContainer),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.RssFeed,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(10.dp))
+                                SectionHeading(
+                                    text = strings.getString(R.string.feeds_sheet_title),
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
-                            },
-                            modifier = Modifier.testTag("feed_tab_custom")
-                        )
-                        Tab(
-                            selected = selectedTab == 1,
-                            onClick = {
-                                selectedTab = 1
-                                onClearUrlError()
-                            },
-                            text = {
-                                Text(
-                                    text = strings.getString(R.string.feeds_tab_url),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    maxLines = 1
-                                )
-                            },
-                            modifier = Modifier.testTag("feed_tab_url")
-                        )
+                            }
+                            if (onDismiss != null) {
+                                IconButton(
+                                    onClick = onDismiss,
+                                    modifier = Modifier.testTag("close_preset_feeds_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = strings.getString(R.string.action_close)
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
                     }
+
+                    Text(
+                        text = strings.getString(R.string.feeds_sheet_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    if (selectedTab == 0) {
-                        CustomPresetForm(
-                            onAdd = { preset ->
-                                onAddCustomPreset(preset)
-                                showAddPanel = false
-                            }
-                        )
-                    } else {
-                        UrlFeedForm(
-                            isFetching = isFetchingUrl,
-                            errorText = urlError,
-                            onClearError = onClearUrlError,
-                            onSubscribe = onSubscribeUrl
-                        )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            shape = MaterialTheme.shapes.small,
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            modifier = Modifier.weight(1f, fill = false)
+                        ) {
+                            Text(
+                                text = strings.getString(
+                                    R.string.feeds_stats_summary,
+                                    subscribedCount,
+                                    feeds.size,
+                                    totalSubscribedPresets
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.width(8.dp))
+
+                        OutlinedButton(
+                            onClick = { showAddPanel = !showAddPanel },
+                            shape = MaterialTheme.shapes.small,
+                            modifier = Modifier.testTag("toggle_add_feed_panel_button")
+                        ) {
+                            Icon(
+                                imageVector = if (showAddPanel) Icons.Default.Close else Icons.Default.Add,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = if (showAddPanel) strings.getString(R.string.action_cancel)
+                                else strings.getString(R.string.feeds_add_button),
+                                style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
             }
-        }
 
-        Spacer(modifier = Modifier.height(14.dp))
+            if (showAddPanel) {
+                item(key = "add_panel") {
+                    AnimatedVisibility(visible = showAddPanel) {
+                        Card(
+                            shape = MaterialTheme.shapes.medium,
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                            ),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 2.dp)
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp)) {
+                                TabRow(selectedTabIndex = selectedTab) {
+                                    Tab(
+                                        selected = selectedTab == 0,
+                                        onClick = {
+                                            selectedTab = 0
+                                            onClearUrlError()
+                                        },
+                                        text = {
+                                            Text(
+                                                text = strings.getString(R.string.feeds_tab_custom),
+                                                style = MaterialTheme.typography.labelLarge,
+                                                maxLines = 1
+                                            )
+                                        },
+                                        modifier = Modifier.testTag("feed_tab_custom")
+                                    )
+                                    Tab(
+                                        selected = selectedTab == 1,
+                                        onClick = {
+                                            selectedTab = 1
+                                            onClearUrlError()
+                                        },
+                                        text = {
+                                            Text(
+                                                text = strings.getString(R.string.feeds_tab_url),
+                                                style = MaterialTheme.typography.labelLarge,
+                                                maxLines = 1
+                                            )
+                                        },
+                                        modifier = Modifier.testTag("feed_tab_url")
+                                    )
+                                }
 
-        feeds.forEach { feed ->
-            val isSubscribed = subscribedIds.contains(feed.id)
-            val isNew = newlySubscribedIds.contains(feed.id)
-            FeedSubscriptionCard(
-                feed = feed,
-                isSubscribed = isSubscribed,
-                isNew = isNew,
-                onToggle = { checked -> onToggleFeed(feed, checked) },
-                onRefresh = if (!feed.feedUrl.isNullOrBlank()) {
-                    { onRefreshUrlFeed(feed) }
-                } else null,
-                onDelete = if (!feed.isBuiltIn) {
-                    { onDeleteCustomFeed(feed) }
-                } else null
-            )
-            Spacer(modifier = Modifier.height(10.dp))
+                                Spacer(modifier = Modifier.height(12.dp))
+
+                                if (selectedTab == 0) {
+                                    CustomPresetForm(
+                                        onAdd = { preset ->
+                                            onAddCustomPreset(preset)
+                                            showAddPanel = false
+                                        }
+                                    )
+                                } else {
+                                    UrlFeedForm(
+                                        isFetching = isFetchingUrl,
+                                        errorText = urlError,
+                                        onClearError = onClearUrlError,
+                                        onSubscribe = onSubscribeUrl
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            items(
+                items = feeds,
+                key = { it.id }
+            ) { feed ->
+                val isSubscribed = subscribedIds.contains(feed.id)
+                val isNew = newlySubscribedIds.contains(feed.id)
+                FeedSubscriptionCard(
+                    feed = feed,
+                    isSubscribed = isSubscribed,
+                    isNew = isNew,
+                    onToggle = { checked -> onToggleFeed(feed, checked) },
+                    onRefresh = if (!feed.feedUrl.isNullOrBlank()) {
+                        { onRefreshUrlFeed(feed) }
+                    } else null,
+                    onDelete = if (!feed.isBuiltIn) {
+                        { onDeleteCustomFeed(feed) }
+                    } else null
+                )
+            }
         }
     }
 }
@@ -622,7 +639,7 @@ private fun CustomPresetForm(
         OutlinedTextField(
             value = amountText,
             onValueChange = { input ->
-                if (input.isEmpty() || input.matches(Regex("^\\d*\\.?\\d{0,2}\$"))) {
+                if (input.isEmpty() || DECIMAL_AMOUNT_REGEX.matches(input)) {
                     amountText = input
                 }
             },
@@ -631,9 +648,16 @@ private fun CustomPresetForm(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             singleLine = true,
             shape = MaterialTheme.shapes.small,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("custom_preset_amount_input")
         )
 
+        SectionHeading(
+            text = strings.getString(R.string.sheet_currency_label),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurface
+        )
         Row(
             modifier = Modifier
                 .horizontalScroll(rememberScrollState())
@@ -650,6 +674,11 @@ private fun CustomPresetForm(
             }
         }
 
+        SectionHeading(
+            text = strings.getString(R.string.sheet_cycle_label),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurface
+        )
         FlowRow(
             modifier = Modifier.selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -665,6 +694,11 @@ private fun CustomPresetForm(
             }
         }
 
+        SectionHeading(
+            text = strings.getString(R.string.sheet_category_label),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurface
+        )
         FlowRow(
             modifier = Modifier.selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -684,10 +718,15 @@ private fun CustomPresetForm(
             }
         }
 
+        SectionHeading(
+            text = strings.getString(R.string.sheet_icon_label),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurface
+        )
         FlowRow(
             modifier = Modifier.selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             PresetCatalog.iconKeyList.take(8).forEach { (key, _) ->
                 AccessibleIconTile(
@@ -696,15 +735,24 @@ private fun CustomPresetForm(
                     selected = iconKey == key,
                     onClick = { iconKey = key },
                     tileSize = 36.dp,
-                    iconSize = 18.dp
+                    iconSize = 18.dp,
+                    modifier = Modifier.testTag("custom_preset_icon_$key")
                 )
             }
         }
 
-        FlowRow(
-            modifier = Modifier.selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+        SectionHeading(
+            text = strings.getString(R.string.sheet_color_label),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             val primaryColor = MaterialTheme.colorScheme.primary
             PresetCatalog.accentColors.take(7).forEach { hex ->
@@ -717,7 +765,8 @@ private fun CustomPresetForm(
                     colorName = strings.colorName(hex),
                     selected = colorHex.equals(hex, ignoreCase = true),
                     onClick = { colorHex = hex },
-                    swatchSize = 32.dp
+                    swatchSize = 32.dp,
+                    modifier = Modifier.testTag("custom_preset_color_$hex")
                 )
             }
         }

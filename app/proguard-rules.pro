@@ -19,3 +19,19 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Keep BillingCycle enum constants/methods because enum names are persisted in Room,
+# SharedPreferences JSON feeds, and Excel exports, and resolved via BillingCycle.valueOf().
+-keep enum com.example.data.model.BillingCycle { *; }
+
+# Keep SubscriptionViewModel's Application constructor invoked via reflection by
+# AndroidViewModelFactory / Compose viewModel().
+-keepclassmembers class com.example.ui.viewmodel.SubscriptionViewModel {
+    public <init>(android.app.Application);
+}
+
+# Keep Room database class and its KSP-generated implementation instantiated via reflection.
+-keep class com.example.data.local.AppDatabase
+-keep class com.example.data.local.AppDatabase_Impl {
+    <init>();
+}

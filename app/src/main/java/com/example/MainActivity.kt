@@ -97,6 +97,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -199,7 +200,6 @@ private fun SubscriptionAppContent(
 ) {
     val strings = appStrings()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val presetFeedState by viewModel.presetFeedState.collectAsStateWithLifecycle()
     val pendingLanguageSnackbar by viewModel.pendingLanguageSnackbar.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -310,8 +310,6 @@ private fun SubscriptionAppContent(
 
     var sortMenuExpanded by remember { mutableStateOf(false) }
     var pendingDeleteSubscription by remember { mutableStateOf<Subscription?>(null) }
-    val addEditSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val detailSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     val navTabs = remember {
         listOf(
@@ -603,6 +601,7 @@ private fun SubscriptionAppContent(
             }
 
             composable(Routes.SETTINGS) {
+                val presetFeedState by viewModel.presetFeedState.collectAsStateWithLifecycle()
                 SettingsTabContent(
                     baseCurrency = uiState.baseCurrency,
                     currentLanguage = currentLanguage,
@@ -624,6 +623,7 @@ private fun SubscriptionAppContent(
             }
 
             composable(Routes.PRESET_FEEDS) {
+                val presetFeedState by viewModel.presetFeedState.collectAsStateWithLifecycle()
                 PresetFeedsContent(
                     feeds = presetFeedState.allFeeds,
                     subscribedIds = presetFeedState.subscribedIds,
@@ -715,92 +715,15 @@ private fun SubscriptionAppContent(
         }
     }
 
-    val detailSub = uiState.detailSubscription
-    if (detailSub != null && !uiState.isAddEditSheetOpen) {
-        SubscriptionDetailSheet(
-            sheetState = detailSheetState,
-            subscription = detailSub,
-            baseCurrencyCode = uiState.baseCurrency,
-            topSafeInset = safeTopInset,
-            onDismiss = { viewModel.closeDetailSheet() },
-            onEditClick = { viewModel.openEditSheet(detailSub) },
-            onRenewClick = {
-                val displayName = strings.presetDisplayName(detailSub.name)
-                viewModel.markAsRenewed(detailSub)
-                viewModel.closeDetailSheet()
-                scope.launch {
-                    snackbarHostState.showSnackbar(
-                        strings.getString(R.string.snackbar_renewed, displayName)
-                    )
-                }
-            },
-            onToggleActiveClick = {
-                val displayName = strings.presetDisplayName(detailSub.name)
-                val willBeActive = !detailSub.isActive
-                viewModel.toggleSubscriptionActive(detailSub)
-                viewModel.closeDetailSheet()
-                scope.launch {
-                    snackbarHostState.showSnackbar(
-                        if (willBeActive) strings.getString(R.string.snackbar_resumed, displayName)
-                        else strings.getString(R.string.snackbar_paused, displayName)
-                    )
-                }
-            },
-            onDeleteClick = {
-                viewModel.closeDetailSheet()
-                pendingDeleteSubscription = detailSub
-            }
-        )
-    }
-
-    if (uiState.isAddEditSheetOpen) {
-        AddEditSubscriptionSheet(
-            sheetState = addEditSheetState,
-            initialSubscription = uiState.editingSubscription,
-            subscribedFeeds = presetFeedState.subscribedFeeds,
-            totalFeedCount = presetFeedState.allFeeds.size,
-            newlySubscribedFeedIds = presetFeedState.newlySubscribedIds,
-            onManageFeedsClick = {
-                viewModel.closeSheet()
-                navController.navigate(Routes.PRESET_FEEDS)
-            },
-            topSafeInset = safeTopInset,
-            onDismiss = { viewModel.closeSheet() },
-            onSave = { sub ->
-                val wasEditing = uiState.editingSubscription != null
-                val displayName = strings.presetDisplayName(sub.name)
-                viewModel.saveSubscription(sub)
-                val msg = when {
-                    wasEditing -> strings.getString(R.string.snackbar_updated, displayName)
-                    sub.enableReminder && sub.isActive ->
-                        strings.getString(R.string.snackbar_added_with_reminder, displayName)
-                    else -> strings.getString(R.string.snackbar_added, displayName)
-                }
-                scope.launch {
-                    snackbarHostState.showSnackbar(msg)
-                }
-            },
-            onDelete = { sub ->
-                viewModel.closeSheet()
-                pendingDeleteSubscription = sub
-            }
-        )
-    }
-
-    if (uiState.isCurrencyDialogOpen) {
-        CurrencyDialog(
-            currentBaseCurrency = uiState.baseCurrency,
-            onSelectCurrency = { selected ->
-                viewModel.setBaseCurrency(selected)
-                scope.launch {
-                    snackbarHostState.showSnackbar(
-                        strings.getString(R.string.snackbar_currency_changed, selected)
-                    )
-                }
-            },
-            onDismiss = { viewModel.closeCurrencyDialog() }
-        )
-    }
+    SubscriptionSheetsAndDialogs(
+        viewModel = viewModel,
+        subscriptions = uiState.subscriptions,
+        baseCurrency = uiState.baseCurrency,
+        safeTopInset = safeTopInset,
+        snackbarHostState = snackbarHostState,
+        onNavigateToPresetFeeds = { navController.navigate(Routes.PRESET_FEEDS) },
+        onRequestDelete = { sub -> pendingDeleteSubscription = sub }
+    )
 
     val deleteTarget = pendingDeleteSubscription
     if (deleteTarget != null) {
@@ -845,6 +768,114 @@ private fun SubscriptionAppContent(
                     Text(strings.getString(R.string.action_cancel))
                 }
             }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SubscriptionSheetsAndDialogs(
+    viewModel: SubscriptionViewModel,
+    subscriptions: List<Subscription>,
+    baseCurrency: String,
+    safeTopInset: Dp,
+    snackbarHostState: SnackbarHostState,
+    onNavigateToPresetFeeds: () -> Unit,
+    onRequestDelete: (Subscription) -> Unit
+) {
+    val strings = appStrings()
+    val scope = rememberCoroutineScope()
+    val dialogState by viewModel.dialogState.collectAsStateWithLifecycle()
+    val presetFeedState by viewModel.presetFeedState.collectAsStateWithLifecycle()
+    val addEditSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val detailSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    val detailSub = dialogState.detailSubscription?.let { current ->
+        subscriptions.firstOrNull { it.id == current.id } ?: current
+    }
+    if (detailSub != null && !dialogState.isAddEditSheetOpen) {
+        SubscriptionDetailSheet(
+            sheetState = detailSheetState,
+            subscription = detailSub,
+            baseCurrencyCode = baseCurrency,
+            topSafeInset = safeTopInset,
+            onDismiss = { viewModel.closeDetailSheet() },
+            onEditClick = { viewModel.openEditSheet(detailSub) },
+            onRenewClick = {
+                val displayName = strings.presetDisplayName(detailSub.name)
+                viewModel.markAsRenewed(detailSub)
+                viewModel.closeDetailSheet()
+                scope.launch {
+                    snackbarHostState.showSnackbar(
+                        strings.getString(R.string.snackbar_renewed, displayName)
+                    )
+                }
+            },
+            onToggleActiveClick = {
+                val displayName = strings.presetDisplayName(detailSub.name)
+                val willBeActive = !detailSub.isActive
+                viewModel.toggleSubscriptionActive(detailSub)
+                viewModel.closeDetailSheet()
+                scope.launch {
+                    snackbarHostState.showSnackbar(
+                        if (willBeActive) strings.getString(R.string.snackbar_resumed, displayName)
+                        else strings.getString(R.string.snackbar_paused, displayName)
+                    )
+                }
+            },
+            onDeleteClick = {
+                viewModel.closeDetailSheet()
+                onRequestDelete(detailSub)
+            }
+        )
+    }
+
+    if (dialogState.isAddEditSheetOpen) {
+        AddEditSubscriptionSheet(
+            sheetState = addEditSheetState,
+            initialSubscription = dialogState.editingSubscription,
+            subscribedFeeds = presetFeedState.subscribedFeeds,
+            totalFeedCount = presetFeedState.allFeeds.size,
+            newlySubscribedFeedIds = presetFeedState.newlySubscribedIds,
+            onManageFeedsClick = {
+                viewModel.closeSheet()
+                onNavigateToPresetFeeds()
+            },
+            topSafeInset = safeTopInset,
+            onDismiss = { viewModel.closeSheet() },
+            onSave = { sub ->
+                val wasEditing = dialogState.editingSubscription != null
+                val displayName = strings.presetDisplayName(sub.name)
+                viewModel.saveSubscription(sub)
+                val msg = when {
+                    wasEditing -> strings.getString(R.string.snackbar_updated, displayName)
+                    sub.enableReminder && sub.isActive ->
+                        strings.getString(R.string.snackbar_added_with_reminder, displayName)
+                    else -> strings.getString(R.string.snackbar_added, displayName)
+                }
+                scope.launch {
+                    snackbarHostState.showSnackbar(msg)
+                }
+            },
+            onDelete = { sub ->
+                viewModel.closeSheet()
+                onRequestDelete(sub)
+            }
+        )
+    }
+
+    if (dialogState.isCurrencyDialogOpen) {
+        CurrencyDialog(
+            currentBaseCurrency = baseCurrency,
+            onSelectCurrency = { selected ->
+                viewModel.setBaseCurrency(selected)
+                scope.launch {
+                    snackbarHostState.showSnackbar(
+                        strings.getString(R.string.snackbar_currency_changed, selected)
+                    )
+                }
+            },
+            onDismiss = { viewModel.closeCurrencyDialog() }
         )
     }
 }
@@ -913,7 +944,7 @@ private fun SubscriptionsTabContent(
                 totalAnnualAmount = uiState.totalAnnualAmountInBase,
                 monthlyAverageAmount = uiState.monthlyAverageAmountInBase,
                 baseCurrencyCode = uiState.baseCurrency,
-                activeCount = uiState.subscriptions.count { it.isActive },
+                activeCount = uiState.activeCount,
                 upcomingCount7Days = uiState.upcomingCount7Days,
                 overdueCount = uiState.overdueCount,
                 categoryBreakdowns = uiState.categoryBreakdowns,
@@ -1156,7 +1187,7 @@ private fun AnalyticsTabContent(
                 totalAnnualAmount = uiState.totalAnnualAmountInBase,
                 monthlyAverageAmount = uiState.monthlyAverageAmountInBase,
                 baseCurrencyCode = uiState.baseCurrency,
-                activeCount = uiState.subscriptions.count { it.isActive },
+                activeCount = uiState.activeCount,
                 upcomingCount7Days = uiState.upcomingCount7Days,
                 overdueCount = uiState.overdueCount,
                 categoryBreakdowns = uiState.categoryBreakdowns,

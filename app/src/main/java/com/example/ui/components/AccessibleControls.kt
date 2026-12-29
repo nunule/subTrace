@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
@@ -44,6 +45,8 @@ import androidx.compose.ui.unit.dp
 import com.example.ui.theme.highContrastOnColor
 
 const val LARGE_FONT_SCALE_THRESHOLD = 1.5f
+
+internal val DECIMAL_AMOUNT_REGEX = Regex("^\\d*\\.?\\d{0,2}$")
 
 @Composable
 fun isLargeFontScale(): Boolean = LocalDensity.current.fontScale >= LARGE_FONT_SCALE_THRESHOLD
@@ -211,7 +214,7 @@ fun AccessibleSwitchRow(
 }
 
 /**
- * Accessible radio icon picker tile (WCAG 2.2 SC 4.1.2).
+ * Accessible radio icon picker tile with guaranteed 48x48dp touch target (WCAG 2.2 SC 2.5.8 & 4.1.2).
  */
 @Composable
 fun AccessibleIconTile(
@@ -226,19 +229,8 @@ fun AccessibleIconTile(
     val shape = MaterialTheme.shapes.small
     Box(
         modifier = modifier
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .minimumInteractiveComponentSize()
-            .size(tileSize)
-            .clip(shape)
-            .background(
-                if (selected) MaterialTheme.colorScheme.primaryContainer
-                else MaterialTheme.colorScheme.surfaceVariant
-            )
-            .border(
-                width = if (selected) 2.dp else 1.dp,
-                color = if (selected) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.outline,
-                shape = shape
-            )
             .selectable(
                 selected = selected,
                 role = Role.RadioButton,
@@ -247,19 +239,36 @@ fun AccessibleIconTile(
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-            else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(iconSize)
-        )
+        Box(
+            modifier = Modifier
+                .size(tileSize)
+                .clip(shape)
+                .background(
+                    if (selected) MaterialTheme.colorScheme.primaryContainer
+                    else MaterialTheme.colorScheme.surfaceVariant
+                )
+                .border(
+                    width = if (selected) 2.dp else 1.dp,
+                    color = if (selected) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.outline,
+                    shape = shape
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(iconSize)
+            )
+        }
     }
 }
 
 /**
- * Accessible radio color swatch with localized color name and non-color check mark
- * (WCAG 2.2 SC 1.1.1, SC 1.4.1, SC 4.1.2).
+ * Accessible radio color swatch with guaranteed 48x48dp touch target, localized color name,
+ * and non-color check mark (WCAG 2.2 SC 1.1.1, SC 1.4.1, SC 2.5.8, SC 4.1.2).
  */
 @Composable
 fun AccessibleColorSwatch(
@@ -273,16 +282,8 @@ fun AccessibleColorSwatch(
     val checkTint = highContrastOnColor(color)
     Box(
         modifier = modifier
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .minimumInteractiveComponentSize()
-            .size(swatchSize)
-            .clip(CircleShape)
-            .background(color)
-            .border(
-                width = if (selected) 2.5.dp else 1.dp,
-                color = if (selected) MaterialTheme.colorScheme.onSurface
-                else MaterialTheme.colorScheme.outline,
-                shape = CircleShape
-            )
             .selectable(
                 selected = selected,
                 role = Role.RadioButton,
@@ -291,13 +292,27 @@ fun AccessibleColorSwatch(
             .semantics { contentDescription = colorName },
         contentAlignment = Alignment.Center
     ) {
-        if (selected) {
-            Icon(
-                imageVector = Icons.Default.Check,
-                contentDescription = null,
-                tint = checkTint,
-                modifier = Modifier.size(16.dp)
-            )
+        Box(
+            modifier = Modifier
+                .size(swatchSize)
+                .clip(CircleShape)
+                .background(color)
+                .border(
+                    width = if (selected) 2.5.dp else 1.dp,
+                    color = if (selected) MaterialTheme.colorScheme.onSurface
+                    else MaterialTheme.colorScheme.outline,
+                    shape = CircleShape
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Default.Check,
+                    contentDescription = null,
+                    tint = checkTint,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
         }
     }
 }

@@ -7,7 +7,6 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
-import java.util.concurrent.TimeUnit
 
 enum class BillingCycle(val label: String, val annualMultiplier: Double, val monthsSpan: Int) {
     WEEKLY("每周", 52.0, 0),
@@ -16,8 +15,11 @@ enum class BillingCycle(val label: String, val annualMultiplier: Double, val mon
     YEARLY("每年", 1.0, 12);
 
     companion object {
+        private val cycleByName: Map<String, BillingCycle> =
+            entries.associateBy { it.name.uppercase(Locale.ROOT) }
+
         fun fromString(value: String): BillingCycle {
-            return entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: MONTHLY
+            return cycleByName[value.uppercase(Locale.ROOT)] ?: MONTHLY
         }
     }
 }
@@ -63,10 +65,20 @@ data class Subscription(
      * 距离下次扣费的自然日天数（基于 UTC 午夜归一化，避免夏令时 DST 少算 1 天的 bug）
      */
     fun daysUntilBilling(currentMillis: Long = System.currentTimeMillis()): Int {
-        val nowUtc = localMillisToUtcMidnight(currentMillis)
-        val targetUtc = localMillisToUtcMidnight(nextBillingDate)
-        val diffMs = targetUtc - nowUtc
-        return TimeUnit.MILLISECONDS.toDays(diffMs).toInt()
+        val timeZone = TimeZone.getDefault()
+        val nowDay = localMillisToUtcDayNumber(currentMillis, timeZone)
+        return daysUntilBilling(currentUtcDay = nowDay, timeZone = timeZone)
+    }
+
+    /**
+     * 批量计算时可复用当前日期序号与时区，避免重复获取 TimeZone 与系统时间
+     */
+    fun daysUntilBilling(
+        currentUtcDay: Long,
+        timeZone: TimeZone = TimeZone.getDefault()
+    ): Int {
+        val targetDay = localMillisToUtcDayNumber(nextBillingDate, timeZone)
+        return (targetDay - currentUtcDay).toInt()
     }
 
     /**
@@ -103,21 +115,27 @@ data class Subscription(
     }
 
     companion object {
+        private const val MILLIS_PER_DAY = 86_400_000L
+
+        /**
+         * 将本地时间戳转换为本地日历对应的 UTC 纪元天数，零 Calendar 分配且自动处理 DST 偏移。
+         */
+        internal fun localMillisToUtcDayNumber(
+            localMillis: Long,
+            timeZone: TimeZone = TimeZone.getDefault()
+        ): Long {
+            return Math.floorDiv(localMillis + timeZone.getOffset(localMillis), MILLIS_PER_DAY)
+        }
+
         /**
          * 将本地时间戳对应的年月日转换为 UTC 午夜时间戳（用于 Material3 DatePicker 与无夏令时干扰的天数计算）
          */
         fun localMillisToUtcMidnight(localMillis: Long): Long {
-            val localCal = Calendar.getInstance().apply { timeInMillis = localMillis }
-            val utcCal = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
-                clear()
-                set(
-                    localCal.get(Calendar.YEAR),
-                    localCal.get(Calendar.MONTH),
-                    localCal.get(Calendar.DAY_OF_MONTH),
-                    0, 0, 0
-                )
-            }
-            return utcCal.timeInMillis
+            return localMillisToUtcMidnight(localMillis, TimeZone.getDefault())
+        }
+
+        fun localMillisToUtcMidnight(localMillis: Long, timeZone: TimeZone): Long {
+            return localMillisToUtcDayNumber(localMillis, timeZone) * MILLIS_PER_DAY
         }
 
         /**

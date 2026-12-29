@@ -21,16 +21,20 @@ import com.example.util.LocalizationManager
 import com.example.util.LocalizedResources
 import com.example.util.NotificationHelper
 import com.example.util.RemoteIconCache
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Calendar
+import java.util.IdentityHashMap
+import java.util.TimeZone
 
 data class CategorySpend(
     val category: String,
@@ -111,18 +115,26 @@ data class SubscriptionUiState(
     val summaryPeriod: SummaryPeriod = SummaryPeriod.YEARLY,
     val totalAnnualAmountInBase: Double = 0.0,
     val monthlyAverageAmountInBase: Double = 0.0,
+    val activeCount: Int = 0,
     val upcomingCount7Days: Int = 0,
     val overdueCount: Int = 0,
     val dueTodayOrTomorrowCount: Int = 0,
-    val categoryBreakdowns: List<CategorySpend> = emptyList(),
-    val isAddEditSheetOpen: Boolean = false,
-    val editingSubscription: Subscription? = null,
-    val detailSubscription: Subscription? = null,
-    val isCurrencyDialogOpen: Boolean = false,
-    val isPresetFeedsSheetOpen: Boolean = false
+    val categoryBreakdowns: List<CategorySpend> = emptyList()
 )
 
-class SubscriptionViewModel(application: Application) : AndroidViewModel(application) {
+class SubscriptionViewModel internal constructor(
+    application: Application,
+    private val repository: SubscriptionRepository,
+    private val feedStore: PresetFeedStore,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
+) : AndroidViewModel(application) {
+
+    constructor(application: Application) : this(
+        application = application,
+        repository = SubscriptionRepository(AppDatabase.getDatabase(application).subscriptionDao()),
+        feedStore = PresetFeedStore(application)
+    )
 
     companion object {
         private const val PREFS_NAME = "subtrack_prefs"
@@ -133,8 +145,6 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
     }
 
     private val prefs = application.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-    private val feedStore = PresetFeedStore(application)
-    private val repository: SubscriptionRepository
     private val _baseCurrency = MutableStateFlow(
         prefs.getString(KEY_BASE_CURRENCY, "CNY") ?: "CNY"
     )
@@ -155,11 +165,13 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
     private val _pendingLanguageSnackbar = MutableStateFlow<AppLanguage?>(null)
     val pendingLanguageSnackbar: StateFlow<AppLanguage?> = _pendingLanguageSnackbar.asStateFlow()
 
-    private val _customFeeds = MutableStateFlow(feedStore.loadCustomFeeds())
-    private val _subscribedFeedIds = MutableStateFlow(feedStore.loadSubscribedIds())
+    private val _customFeeds = MutableStateFlow<List<PresetFeed>>(emptyList())
+    private val _subscribedFeedIds = MutableStateFlow(PresetFeedCatalog.defaultSubscribedIds)
     private val _newlySubscribedFeedIds = MutableStateFlow<Set<String>>(emptySet())
     private val _isFetchingUrlFeed = MutableStateFlow(false)
     private val _urlFeedError = MutableStateFlow<String?>(null)
+    private var hasLocalCustomFeedsMutation = false
+    private var hasLocalSubscribedIdsMutation = false
 
     val presetFeedState: StateFlow<PresetFeedUiState> = combine(
         _customFeeds,
@@ -178,16 +190,14 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
-        initialValue = PresetFeedUiState(
-            allFeeds = PresetFeedCatalog.builtInFeeds + feedStore.loadCustomFeeds(),
-            subscribedIds = feedStore.loadSubscribedIds()
-        )
+        initialValue = PresetFeedUiState()
     )
 
     private val _selectedCategory = MutableStateFlow("全部")
     private val _searchQuery = MutableStateFlow("")
     private val _sortOption = MutableStateFlow(SortOption.NEXT_DATE)
     private val _dialogState = MutableStateFlow(DialogState())
+    val dialogState: StateFlow<DialogState> = _dialogState.asStateFlow()
 
     private val filterSortFlow = combine(
         _baseCurrency,
@@ -200,9 +210,20 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
     }
 
     init {
-        val database = AppDatabase.getDatabase(application)
-        repository = SubscriptionRepository(database.subscriptionDao())
+        loadSavedPresetFeeds()
         seedInitialDataIfNeeded()
+    }
+
+    private fun loadSavedPresetFeeds() {
+        viewModelScope.launch {
+            val (savedCustomFeeds, savedSubscribedIds) = feedStore.loadFeedSnapshotAsync()
+            if (!hasLocalCustomFeedsMutation) {
+                _customFeeds.value = savedCustomFeeds
+            }
+            if (!hasLocalSubscribedIdsMutation) {
+                _subscribedFeedIds.value = savedSubscribedIds
+            }
+        }
     }
 
     private fun seedInitialDataIfNeeded() {
@@ -299,23 +320,41 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
 
     val uiState: StateFlow<SubscriptionUiState> = combine(
         repository.allSubscriptions,
-        filterSortFlow,
-        _dialogState
-    ) { subs: List<Subscription>, fs: FilterSortState, dialogState: DialogState ->
+        filterSortFlow
+    ) { subs: List<Subscription>, fs: FilterSortState ->
         val baseCurr = fs.baseCurrency
         val category = fs.selectedCategory
         val sortOpt = fs.sortOption
         val query = fs.searchQuery
         val activeSubs = subs.filter { it.isActive }
+        val timeZone = TimeZone.getDefault()
+        val currentUtcDay = Subscription.localMillisToUtcDayNumber(System.currentTimeMillis(), timeZone)
 
         var totalAnnual = 0.0
         val categoryTotals = mutableMapOf<String, Double>()
+        val annualCostBySub = if (sortOpt == SortOption.ANNUAL_COST) {
+            IdentityHashMap<Subscription, Double>(subs.size)
+        } else {
+            null
+        }
+
+        var upcomingCount = 0
+        var overdueCount = 0
+        var dueSoonCount = 0
 
         activeSubs.forEach { sub ->
             val subAnnualInOrig = sub.calculateAnnualCost()
             val subAnnualInBase = CurrencyManager.convert(subAnnualInOrig, sub.currency, baseCurr)
             totalAnnual += subAnnualInBase
             categoryTotals[sub.category] = (categoryTotals[sub.category] ?: 0.0) + subAnnualInBase
+            annualCostBySub?.put(sub, subAnnualInBase)
+
+            val days = sub.daysUntilBilling(currentUtcDay = currentUtcDay, timeZone = timeZone)
+            when {
+                days < 0 -> overdueCount++
+                days in 0..7 -> upcomingCount++
+            }
+            if (days in 0..1) dueSoonCount++
         }
 
         val monthlyAvg = if (totalAnnual > 0) totalAnnual / 12.0 else 0.0
@@ -329,18 +368,6 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
                 colorHex = CategoryColorPalette.colorHexFor(cat)
             )
         }.sortedByDescending { it.annualAmount }
-
-        var upcomingCount = 0
-        var overdueCount = 0
-        var dueSoonCount = 0
-        activeSubs.forEach { sub ->
-            val days = sub.daysUntilBilling()
-            when {
-                days < 0 -> overdueCount++
-                days in 0..7 -> upcomingCount++
-            }
-            if (days in 0..1) dueSoonCount++
-        }
 
         var filtered = if (category == "全部") {
             subs
@@ -361,20 +388,28 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
             SortOption.NEXT_DATE -> filtered.sortedWith(
                 compareByDescending<Subscription> { it.isActive }.thenBy { it.nextBillingDate }
             )
-            SortOption.ANNUAL_COST -> filtered.sortedWith(
-                compareByDescending<Subscription> { it.isActive }.thenByDescending {
-                    CurrencyManager.convert(it.calculateAnnualCost(), it.currency, baseCurr)
+            SortOption.ANNUAL_COST -> {
+                val costMap = annualCostBySub ?: IdentityHashMap(filtered.size)
+                filtered.forEach { sub ->
+                    if (!costMap.containsKey(sub)) {
+                        costMap[sub] = CurrencyManager.convert(
+                            sub.calculateAnnualCost(),
+                            sub.currency,
+                            baseCurr
+                        )
+                    }
                 }
-            )
+                filtered.sortedWith(
+                    compareByDescending<Subscription> { it.isActive }
+                        .thenByDescending { costMap[it] ?: 0.0 }
+                )
+            }
             SortOption.NAME -> filtered.sortedWith(
                 compareByDescending<Subscription> { it.isActive }.thenBy { it.name.lowercase() }
             )
         }
 
         val (filteredActive, filteredPaused) = filtered.partition { it.isActive }
-        val refreshedDetail = dialogState.detailSubscription?.let { current ->
-            subs.firstOrNull { it.id == current.id }
-        }
 
         SubscriptionUiState(
             subscriptions = subs,
@@ -388,17 +423,13 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
             summaryPeriod = fs.summaryPeriod,
             totalAnnualAmountInBase = totalAnnual,
             monthlyAverageAmountInBase = monthlyAvg,
+            activeCount = activeSubs.size,
             upcomingCount7Days = upcomingCount,
             overdueCount = overdueCount,
             dueTodayOrTomorrowCount = dueSoonCount,
-            categoryBreakdowns = breakdowns,
-            isAddEditSheetOpen = dialogState.isAddEditSheetOpen,
-            editingSubscription = dialogState.editingSubscription,
-            detailSubscription = refreshedDetail,
-            isCurrencyDialogOpen = dialogState.isCurrencyDialogOpen,
-            isPresetFeedsSheetOpen = dialogState.isPresetFeedsSheetOpen
+            categoryBreakdowns = breakdowns
         )
-    }.stateIn(
+    }.flowOn(defaultDispatcher).stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = SubscriptionUiState(
@@ -485,6 +516,7 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
     }
 
     fun toggleFeedSubscription(feedId: String, subscribe: Boolean) {
+        hasLocalSubscribedIdsMutation = true
         val current = _subscribedFeedIds.value.toMutableSet()
         if (subscribe) {
             current.add(feedId)
@@ -493,11 +525,15 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
             current.remove(feedId)
             _newlySubscribedFeedIds.value = _newlySubscribedFeedIds.value - feedId
         }
-        _subscribedFeedIds.value = current
-        feedStore.saveSubscribedIds(current)
+        val persistedIds = current.toSet()
+        _subscribedFeedIds.value = persistedIds
+        viewModelScope.launch {
+            feedStore.saveSubscribedIdsAsync(persistedIds)
+        }
     }
 
     fun addCustomPreset(preset: PresetService) {
+        hasLocalCustomFeedsMutation = true
         val currentCustom = _customFeeds.value.toMutableList()
         val existingIdx = currentCustom.indexOfFirst { it.id == PresetFeedCatalog.FEED_CUSTOM_LOCAL }
         if (existingIdx >= 0) {
@@ -519,8 +555,11 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
                 )
             )
         }
-        _customFeeds.value = currentCustom
-        feedStore.saveCustomFeeds(currentCustom)
+        val persistedFeeds = currentCustom.toList()
+        _customFeeds.value = persistedFeeds
+        viewModelScope.launch {
+            feedStore.saveCustomFeedsAsync(persistedFeeds)
+        }
         RemoteIconCache.prefetchIcons(getApplication(), listOf(preset.iconUrl))
         toggleFeedSubscription(PresetFeedCatalog.FEED_CUSTOM_LOCAL, true)
     }
@@ -536,9 +575,10 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
             val result = feedStore.fetchFeedFromUrl(url)
             _isFetchingUrlFeed.value = false
             result.onSuccess { feed ->
+                hasLocalCustomFeedsMutation = true
                 val updated = _customFeeds.value.filterNot { it.feedUrl == feed.feedUrl } + feed
                 _customFeeds.value = updated
-                feedStore.saveCustomFeeds(updated)
+                feedStore.saveCustomFeedsAsync(updated)
                 RemoteIconCache.prefetchIcons(
                     getApplication(),
                     listOf(feed.iconUrl) + feed.items.map { it.iconUrl }
@@ -560,9 +600,10 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
             val result = feedStore.fetchFeedFromUrl(url, existingId = feed.id)
             _isFetchingUrlFeed.value = false
             result.onSuccess { refreshed ->
+                hasLocalCustomFeedsMutation = true
                 val updated = _customFeeds.value.map { if (it.id == feed.id) refreshed else it }
                 _customFeeds.value = updated
-                feedStore.saveCustomFeeds(updated)
+                feedStore.saveCustomFeedsAsync(updated)
                 RemoteIconCache.prefetchIcons(
                     getApplication(),
                     listOf(refreshed.iconUrl) + refreshed.items.map { it.iconUrl }
@@ -576,9 +617,12 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
     }
 
     fun deleteCustomFeed(feed: PresetFeed) {
+        hasLocalCustomFeedsMutation = true
         val updated = _customFeeds.value.filterNot { it.id == feed.id }
         _customFeeds.value = updated
-        feedStore.saveCustomFeeds(updated)
+        viewModelScope.launch {
+            feedStore.saveCustomFeedsAsync(updated)
+        }
         toggleFeedSubscription(feed.id, false)
     }
 
@@ -590,7 +634,7 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
         val currentSubs = uiState.value.subscriptions
         val baseCurrency = _baseCurrency.value
         viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) {
+            val result = withContext(ioDispatcher) {
                 ExcelExporter.exportToUri(
                     context = getApplication(),
                     uri = uri,

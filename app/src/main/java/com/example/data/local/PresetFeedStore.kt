@@ -7,17 +7,26 @@ import com.example.data.model.PresetCatalog
 import com.example.data.model.PresetFeed
 import com.example.data.model.PresetFeedCatalog
 import com.example.data.model.PresetService
+import com.example.util.PublicOnlyDns
+import com.example.util.PublicUrlValidator
+import com.example.util.ValidatedRedirectInterceptor
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
-import java.net.URI
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 
-class PresetFeedStore(context: Context) {
+class PresetFeedStore(
+    context: Context,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+) {
 
     companion object {
         private const val PREFS_NAME = "subtrack_prefs"
@@ -26,11 +35,14 @@ class PresetFeedStore(context: Context) {
         private const val MAX_FEED_BYTES = 256 * 1024
         private val HEX_COLOR_REGEX = Regex("^#[0-9A-Fa-f]{6}$")
 
-        private val httpClient: OkHttpClient by lazy {
+        internal val httpClient: OkHttpClient by lazy {
             OkHttpClient.Builder()
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(12, TimeUnit.SECONDS)
+                .dns(PublicOnlyDns())
                 .followRedirects(true)
+                .followSslRedirects(false)
+                .addNetworkInterceptor(ValidatedRedirectInterceptor())
                 .build()
         }
 
@@ -97,14 +109,10 @@ class PresetFeedStore(context: Context) {
         }
 
         fun sanitizeIconUrl(raw: String?): String? {
-            val trimmed = raw?.trim().orEmpty()
-            if (trimmed.isEmpty() || trimmed.length > 512) return null
-            val uri = runCatching { URI(trimmed) }.getOrNull() ?: return null
-            return if (uri.scheme.equals("https", ignoreCase = true) && !uri.host.isNullOrBlank()) {
-                trimmed
-            } else {
-                null
-            }
+            return PublicUrlValidator.validatePublicHttpsUrl(
+                rawUrl = raw,
+                maxLength = PublicUrlValidator.MAX_ICON_URL_LENGTH
+            )
         }
 
         private fun sanitizeHexColor(raw: String?): String {
@@ -200,9 +208,53 @@ class PresetFeedStore(context: Context) {
                 }
             }.getOrDefault(emptyList())
         }
+
+        internal suspend fun fetchFeedFromUrlInternal(
+            rawUrl: String,
+            existingId: String? = null,
+            client: OkHttpClient = httpClient,
+            validatePublicUrl: Boolean = true,
+            ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+        ): Result<PresetFeed> =
+            withContext(ioDispatcher) {
+                runCatching {
+                    val normalized = if (validatePublicUrl) {
+                        PublicUrlValidator.requirePublicHttpsUrl(rawUrl)
+                    } else {
+                        rawUrl.trim()
+                    }
+
+                    val request = Request.Builder()
+                        .url(normalized)
+                        .header("Accept", "application/json")
+                        .build()
+
+                    client.newCall(request).execute().use { response ->
+                        if (!response.isSuccessful) {
+                            error("HTTP ${response.code}")
+                        }
+                        val body = response.body ?: error("Empty response")
+                        val source = body.source()
+                        if (source.request(MAX_FEED_BYTES.toLong() + 1)) {
+                            error("Feed file is too large (max 256 KB)")
+                        }
+                        val bytes = source.readByteArray()
+                        val jsonText = bytes.toString(Charsets.UTF_8)
+                        val id = existingId ?: "url_${UUID.randomUUID()}"
+                        parseFeedJson(jsonText, feedId = id, feedUrl = normalized).getOrThrow()
+                    }
+                }
+            }
     }
 
-    private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val prefs by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    }
+    private val writeMutex = Mutex()
+    private val customFeedsWriteGeneration = AtomicLong(0L)
+    private var lastPersistedCustomFeedsGeneration = 0L
+    private val subscribedIdsWriteGeneration = AtomicLong(0L)
+    private var lastPersistedSubscribedIdsGeneration = 0L
 
     fun loadSubscribedIds(): Set<String> {
         return if (!prefs.contains(KEY_SUBSCRIBED_IDS)) {
@@ -224,36 +276,49 @@ class PresetFeedStore(context: Context) {
         prefs.edit().putString(KEY_CUSTOM_FEEDS, serializeCustomFeeds(feeds)).apply()
     }
 
-    suspend fun fetchFeedFromUrl(rawUrl: String, existingId: String? = null): Result<PresetFeed> =
-        withContext(Dispatchers.IO) {
-            runCatching {
-                val normalized = rawUrl.trim()
-                val uri = runCatching { URI(normalized) }.getOrNull()
-                    ?: error("Invalid URL")
-                require(uri.scheme.equals("https", ignoreCase = true)) {
-                    "Only HTTPS URLs are supported"
-                }
-                require(!uri.host.isNullOrBlank()) { "Invalid URL host" }
+    suspend fun loadSubscribedIdsAsync(): Set<String> = withContext(ioDispatcher) {
+        loadSubscribedIds()
+    }
 
-                val request = Request.Builder()
-                    .url(normalized)
-                    .header("Accept", "application/json")
-                    .build()
-
-                httpClient.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) {
-                        error("HTTP ${response.code}")
-                    }
-                    val body = response.body ?: error("Empty response")
-                    val source = body.source()
-                    if (source.request(MAX_FEED_BYTES.toLong() + 1)) {
-                        error("Feed file is too large (max 256 KB)")
-                    }
-                    val bytes = source.readByteArray()
-                    val jsonText = bytes.toString(Charsets.UTF_8)
-                    val id = existingId ?: "url_${UUID.randomUUID()}"
-                    parseFeedJson(jsonText, feedId = id, feedUrl = normalized).getOrThrow()
-                }
+    suspend fun saveSubscribedIdsAsync(ids: Set<String>) {
+        val snapshot = ids.toSet()
+        val generation = subscribedIdsWriteGeneration.incrementAndGet()
+        withContext(ioDispatcher) {
+            writeMutex.withLock {
+                if (generation < lastPersistedSubscribedIdsGeneration) return@withLock
+                prefs.edit().putStringSet(KEY_SUBSCRIBED_IDS, snapshot).apply()
+                lastPersistedSubscribedIdsGeneration = generation
             }
         }
+    }
+
+    suspend fun loadCustomFeedsAsync(): List<PresetFeed> = withContext(ioDispatcher) {
+        loadCustomFeeds()
+    }
+
+    suspend fun loadFeedSnapshotAsync(): Pair<List<PresetFeed>, Set<String>> = withContext(ioDispatcher) {
+        loadCustomFeeds() to loadSubscribedIds()
+    }
+
+    suspend fun saveCustomFeedsAsync(feeds: List<PresetFeed>) {
+        val snapshot = feeds.toList()
+        val generation = customFeedsWriteGeneration.incrementAndGet()
+        withContext(ioDispatcher) {
+            writeMutex.withLock {
+                if (generation < lastPersistedCustomFeedsGeneration) return@withLock
+                val serialized = serializeCustomFeeds(snapshot)
+                prefs.edit().putString(KEY_CUSTOM_FEEDS, serialized).apply()
+                lastPersistedCustomFeedsGeneration = generation
+            }
+        }
+    }
+
+    suspend fun fetchFeedFromUrl(rawUrl: String, existingId: String? = null): Result<PresetFeed> =
+        fetchFeedFromUrlInternal(
+            rawUrl = rawUrl,
+            existingId = existingId,
+            client = httpClient,
+            validatePublicUrl = true,
+            ioDispatcher = ioDispatcher
+        )
 }
