@@ -112,6 +112,8 @@
     <string name="sheet_active_on_desc">计入年度汇总并接收提醒</string>
     <string name="sheet_active_off_desc">已暂停，不计入年度汇总</string>
     <string name="sheet_icon_color_label">图标与主题色</string>
+    <string name="sheet_icon_label">图标</string>
+    <string name="sheet_color_label">主题色</string>
     <string name="sheet_notes_label">备注信息 (可选，例如账号、绑定的卡)</string>
     <string name="error_name_required">请输入订阅名称</string>
     <string name="error_amount_invalid">请输入大于 0 的有效金额</string>

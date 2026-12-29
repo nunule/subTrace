@@ -107,7 +107,9 @@ fun SubscriptionItemCard(
         MaterialTheme.colorScheme.onSurfaceVariant
     }
 
-    val daysLeft = subscription.daysUntilBilling()
+    val daysLeft = remember(subscription.nextBillingDate) {
+        subscription.daysUntilBilling()
+    }
     val convertedAmount = CurrencyManager.convert(
         subscription.amount,
         subscription.currency,
