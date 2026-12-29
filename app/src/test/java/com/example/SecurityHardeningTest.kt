@@ -270,6 +270,9 @@ class SecurityHardeningTest {
         httpsServer.start()
 
         try {
+            // Inherit PresetFeedStore.httpClient's exact redirect settings (followRedirects=true,
+            // followSslRedirects=false, ValidatedRedirectInterceptor) and only supply test TLS/DNS
+            // so the loopback HTTPS test server can be reached.
             val testClient = PresetFeedStore.httpClient.newBuilder()
                 .dns(Dns.SYSTEM)
                 .sslSocketFactory(serverSslContext.socketFactory, trustManager)
@@ -342,6 +345,7 @@ class SecurityHardeningTest {
         try {
             val port = httpsServer.address.port
 
+            // 1. HTTPS -> HTTPS redirect to a valid target succeeds (with custom validator allowing test port)
             val allowTestHostClient = OkHttpClient.Builder()
                 .followRedirects(true)
                 .followSslRedirects(false)
@@ -357,6 +361,7 @@ class SecurityHardeningTest {
                 assertEquals("""{"ok":true}""", response.body?.string())
             }
 
+            // 2. Redirect chain exceeding 3 hops is blocked
             try {
                 allowTestHostClient.newCall(
                     Request.Builder().url("https://127.0.0.1:$port/hop1").build()
@@ -367,6 +372,7 @@ class SecurityHardeningTest {
                 assertTrue(e.message?.contains("Too many redirects") == true)
             }
 
+            // 3. HTTPS -> HTTPS redirect to loopback IP is blocked by default ValidatedRedirectInterceptor
             val strictRedirectClient = PresetFeedStore.httpClient.newBuilder()
                 .dns(Dns.SYSTEM)
                 .sslSocketFactory(serverSslContext.socketFactory, trustManager)
@@ -407,7 +413,7 @@ class SecurityHardeningTest {
         }
         server.createContext("/too-big-chunked") { exchange ->
             val payload = ByteArray(2048) { 0x43 }
-            exchange.sendResponseHeaders(200, 0)
+            exchange.sendResponseHeaders(200, 0) // chunked transfer encoding
             exchange.responseBody.use { it.write(payload) }
         }
         server.executor = Executors.newCachedThreadPool()
@@ -419,11 +425,13 @@ class SecurityHardeningTest {
                 .build()
             val baseUrl = "http://127.0.0.1:${server.address.port}"
 
+            // Within limit succeeds
             client.newCall(Request.Builder().url("$baseUrl/ok").build()).execute().use { resp ->
                 assertEquals(200, resp.code)
                 assertEquals(512, resp.body?.bytes()?.size)
             }
 
+            // Known Content-Length over limit fails
             try {
                 client.newCall(Request.Builder().url("$baseUrl/too-big-known").build()).execute().use {
                     fail("Expected oversized known-length response to fail")
@@ -432,6 +440,7 @@ class SecurityHardeningTest {
                 assertTrue(e.message?.contains("exceeds maximum allowed size") == true)
             }
 
+            // Chunked response over limit fails while reading
             try {
                 client.newCall(Request.Builder().url("$baseUrl/too-big-chunked").build()).execute().use { resp ->
                     resp.body?.bytes()
@@ -444,6 +453,7 @@ class SecurityHardeningTest {
             server.stop(0)
         }
 
+        // Verify RemoteIconCache uses a 2 MB limit
         assertEquals(2L * 1024L * 1024L, RemoteIconCache.MAX_ICON_RESPONSE_BYTES)
     }
 
@@ -463,15 +473,18 @@ class SecurityHardeningTest {
         assertEquals("@xml/backup_rules", application.getAttribute("android:fullBackupContent"))
         assertEquals("@xml/data_extraction_rules", application.getAttribute("android:dataExtractionRules"))
 
+        // network_security_config.xml
         val nscDoc = parseXml(resolveAppMainFile("res/xml/network_security_config.xml"))
         val baseConfig = nscDoc.getElementsByTagName("base-config").item(0) as Element
         assertEquals("false", baseConfig.getAttribute("cleartextTrafficPermitted"))
         assertEquals(0, nscDoc.getElementsByTagName("domain-config").length)
 
+        // backup_rules.xml
         val backupDoc = parseXml(resolveAppMainFile("res/xml/backup_rules.xml"))
         val fullBackup = backupDoc.getElementsByTagName("full-backup-content").item(0) as Element
         assertExcludesDatabaseAndSharedPref(fullBackup)
 
+        // data_extraction_rules.xml
         val extractionDoc = parseXml(resolveAppMainFile("res/xml/data_extraction_rules.xml"))
         val cloudBackup = extractionDoc.getElementsByTagName("cloud-backup").item(0) as Element
         assertEquals("true", cloudBackup.getAttribute("disableIfNoEncryptionCapabilities"))

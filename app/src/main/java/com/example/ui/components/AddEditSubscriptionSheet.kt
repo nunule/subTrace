@@ -298,13 +298,8 @@ fun AddEditSubscriptionSheet(
                     .padding(top = 6.dp, bottom = 16.dp)
             ) {
                 if (!isEditing) {
-                    QuickPresetsSection(
-                        subscribedFeeds = subscribedFeeds,
-                        totalFeedCount = totalFeedCount,
-                        newlySubscribedFeedIds = newlySubscribedFeedIds,
-                        largeFont = largeFont,
-                        onManageFeedsClick = onManageFeedsClick,
-                        onSelectPreset = { preset, presetLabel ->
+                    val onSelectPreset = remember {
+                        { preset: PresetService, presetLabel: String ->
                             name = presetLabel
                             nameError = null
                             category = preset.category
@@ -317,6 +312,14 @@ fun AddEditSubscriptionSheet(
                             iconUrlText = preset.iconUrl.orEmpty()
                             iconUrlError = null
                         }
+                    }
+                    QuickPresetsSection(
+                        subscribedFeeds = subscribedFeeds,
+                        totalFeedCount = totalFeedCount,
+                        newlySubscribedFeedIds = newlySubscribedFeedIds,
+                        largeFont = largeFont,
+                        onManageFeedsClick = onManageFeedsClick,
+                        onSelectPreset = onSelectPreset
                     )
                 }
 
@@ -971,7 +974,7 @@ private fun QuickPresetsSection(
         ) {
             itemsIndexed(
                 items = visiblePresets,
-                key = { index, (preset, feed, _) -> "${feed.id}:${preset.name}:$index" }
+                key = { index, (preset, feed, _) -> "${feed.id}_${preset.name}_$index" }
             ) { index, (preset, feed, isNewFeed) ->
                 val presetColor = remember(preset.colorHex, primaryColor) {
                     runCatching {

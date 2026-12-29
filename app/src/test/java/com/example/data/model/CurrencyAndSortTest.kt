@@ -15,6 +15,7 @@ class CurrencyAndSortTest {
             assertEquals(currency, CurrencyManager.getCurrency(mixed))
         }
 
+        // Unknown codes fall back to CNY (first supported currency)
         val fallback = CurrencyManager.supportedCurrencies.first()
         assertEquals(fallback, CurrencyManager.getCurrency("UNKNOWN"))
         assertEquals(fallback, CurrencyManager.getCurrency(""))

@@ -65,11 +65,14 @@ class SubscriptionDateTest {
                 TimeZone.setDefault(tz)
 
                 val samples = listOf(
+                    // Pre-1970 negative timestamps
                     localTimestamp(tz, 1969, Calendar.DECEMBER, 31, 0, 0, 0),
                     localTimestamp(tz, 1969, Calendar.DECEMBER, 31, 23, 59, 59),
                     localTimestamp(tz, 1965, Calendar.MARCH, 15, 12, 30, 0),
+                    // Epoch boundary
                     localTimestamp(tz, 1970, Calendar.JANUARY, 1, 0, 0, 0),
                     localTimestamp(tz, 1970, Calendar.JANUARY, 1, 23, 59, 59),
+                    // Modern dates (winter and summer)
                     localTimestamp(tz, 2026, Calendar.JANUARY, 15, 0, 1, 0),
                     localTimestamp(tz, 2026, Calendar.JULY, 4, 23, 58, 0),
                     localTimestamp(tz, 2026, Calendar.OCTOBER, 20, 15, 45, 0)
@@ -101,6 +104,7 @@ class SubscriptionDateTest {
             val tz = TimeZone.getTimeZone("America/New_York")
             TimeZone.setDefault(tz)
 
+            // 2026-03-08 is DST spring-forward in America/New_York (02:00 -> 03:00)
             val beforeDst = localTimestamp(tz, 2026, Calendar.MARCH, 7, 23, 30)
             val onDstBeforeJump = localTimestamp(tz, 2026, Calendar.MARCH, 8, 1, 30)
             val onDstAfterJump = localTimestamp(tz, 2026, Calendar.MARCH, 8, 3, 30)
@@ -139,6 +143,7 @@ class SubscriptionDateTest {
             val tz = TimeZone.getTimeZone("America/New_York")
             TimeZone.setDefault(tz)
 
+            // 2026-11-01 is DST fall-back in America/New_York (02:00 -> 01:00, 25-hour day)
             val dayBefore = localTimestamp(tz, 2026, Calendar.OCTOBER, 31, 23, 30)
             val fallBackEarly = localTimestamp(tz, 2026, Calendar.NOVEMBER, 1, 0, 30)
             val fallBackLate = localTimestamp(tz, 2026, Calendar.NOVEMBER, 1, 23, 30)

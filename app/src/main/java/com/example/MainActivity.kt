@@ -784,14 +784,14 @@ private fun SubscriptionSheetsAndDialogs(
     onRequestDelete: (Subscription) -> Unit
 ) {
     val strings = appStrings()
-    val scope = rememberCoroutineScope()
     val dialogState by viewModel.dialogState.collectAsStateWithLifecycle()
     val presetFeedState by viewModel.presetFeedState.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
     val addEditSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val detailSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     val detailSub = dialogState.detailSubscription?.let { current ->
-        subscriptions.firstOrNull { it.id == current.id } ?: current
+        subscriptions.firstOrNull { it.id == current.id }
     }
     if (detailSub != null && !dialogState.isAddEditSheetOpen) {
         SubscriptionDetailSheet(

@@ -27,8 +27,7 @@ object CurrencyManager {
         supportedCurrencies.associateBy { it.code.uppercase(Locale.ROOT) }
 
     fun getCurrency(code: String): CurrencyInfo {
-        return currencyByCode[code.uppercase(Locale.ROOT)]
-            ?: supportedCurrencies.first()
+        return currencyByCode[code.uppercase(Locale.ROOT)] ?: supportedCurrencies.first()
     }
 
     fun getSymbol(code: String): String {

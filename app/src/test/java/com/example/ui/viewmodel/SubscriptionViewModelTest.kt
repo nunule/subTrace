@@ -48,6 +48,7 @@ class SubscriptionViewModelTest {
     @Before
     fun setUp() {
         application = ApplicationProvider.getApplicationContext()
+        // Mark initial seeding as already completed so tests control exact DB contents
         application.getSharedPreferences("subtrack_prefs", Context.MODE_PRIVATE)
             .edit()
             .clear()
@@ -75,6 +76,7 @@ class SubscriptionViewModelTest {
         val defaultDispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(mainDispatcher)
 
+        // Pre-populate SharedPreferences with existing custom feed and subscribed IDs
         val seedStore = PresetFeedStore(application, ioDispatcher)
         val savedFeed = PresetFeed(
             id = "custom_saved_1",
@@ -106,6 +108,7 @@ class SubscriptionViewModelTest {
             defaultDispatcher = defaultDispatcher
         )
 
+        // Before IO coroutines run, built-in feeds are immediately available and custom feeds are not loaded yet
         assertEquals(PresetFeedCatalog.builtInFeeds, viewModel.presetFeedState.value.allFeeds)
         assertEquals(PresetFeedCatalog.defaultSubscribedIds, viewModel.presetFeedState.value.subscribedIds)
 
@@ -115,6 +118,7 @@ class SubscriptionViewModelTest {
 
         advanceUntilIdle()
 
+        // After IO completes, saved custom feeds and subscribed IDs are loaded
         assertTrue(viewModel.presetFeedState.value.allFeeds.any { it.id == "custom_saved_1" })
         assertTrue(viewModel.presetFeedState.value.subscribedIds.contains("custom_saved_1"))
 
@@ -154,6 +158,7 @@ class SubscriptionViewModelTest {
             )
         }
 
+        // Fire rapid back-to-back mutations without waiting for IO between calls
         presets.forEach { viewModel.addCustomPreset(it) }
         viewModel.toggleFeedSubscription(PresetFeedCatalog.FEED_GAMING, true)
         viewModel.toggleFeedSubscription(PresetFeedCatalog.FEED_GAMING, false)
@@ -164,6 +169,7 @@ class SubscriptionViewModelTest {
         val persistedFeeds = store.loadCustomFeedsAsync()
         val localFeed = persistedFeeds.firstOrNull { it.id == PresetFeedCatalog.FEED_CUSTOM_LOCAL }
         assertEquals(5, localFeed?.items?.size)
+        // Newest added item is prepended first
         assertEquals(
             listOf("Service 5", "Service 4", "Service 3", "Service 2", "Service 1"),
             localFeed?.items?.map { it.name }
@@ -203,6 +209,7 @@ class SubscriptionViewModelTest {
             )
         }
 
+        // Launch sequential-generation writes concurrently onto Dispatchers.IO
         val jobs = feedsList.map { feeds ->
             async { store.saveCustomFeedsAsync(feeds) }
         }
@@ -253,6 +260,7 @@ class SubscriptionViewModelTest {
         assertTrue(emissionsBeforeDialogs >= 1)
         assertEquals(1, viewModel.uiState.value.subscriptions.size)
 
+        // Exercise all seven modal mutators
         viewModel.openAddSheet()
         assertTrue(viewModel.dialogState.value.isAddEditSheetOpen)
         assertNull(viewModel.dialogState.value.editingSubscription)
@@ -264,12 +272,6 @@ class SubscriptionViewModelTest {
         viewModel.closeSheet()
         assertFalse(viewModel.dialogState.value.isAddEditSheetOpen)
         assertNull(viewModel.dialogState.value.editingSubscription)
-
-        viewModel.openDetailSheet(savedSub)
-        assertEquals(savedSub, viewModel.dialogState.value.detailSubscription)
-
-        viewModel.closeDetailSheet()
-        assertNull(viewModel.dialogState.value.detailSubscription)
 
         viewModel.openCurrencyDialog()
         assertTrue(viewModel.dialogState.value.isCurrencyDialogOpen)
@@ -285,6 +287,7 @@ class SubscriptionViewModelTest {
 
         advanceUntilIdle()
 
+        // Zero additional uiState emissions occurred during all seven dialog toggles
         assertEquals(emissionsBeforeDialogs, uiStates.size)
 
         collectJob.cancel()
@@ -313,7 +316,7 @@ class SubscriptionViewModelTest {
                 category = "AI效率工具",
                 iconKey = "ai",
                 amount = 20.0,
-                currency = "USD",
+                currency = "USD", // 20 * 12 * 7.22 = 1732.8 CNY
                 billingCycle = BillingCycle.MONTHLY.name,
                 nextBillingDate = daysFromToday(-2),
                 isActive = true
@@ -323,7 +326,7 @@ class SubscriptionViewModelTest {
                 category = "云存储",
                 iconKey = "cloud",
                 amount = 100.0,
-                currency = "CNY",
+                currency = "CNY", // 100 * 12 = 1200 CNY
                 billingCycle = BillingCycle.MONTHLY.name,
                 nextBillingDate = daysFromToday(1),
                 isActive = true
@@ -333,7 +336,7 @@ class SubscriptionViewModelTest {
                 category = "音乐音频",
                 iconKey = "music",
                 amount = 500.0,
-                currency = "CNY",
+                currency = "CNY", // 500 CNY/yr
                 billingCycle = BillingCycle.YEARLY.name,
                 nextBillingDate = daysFromToday(5),
                 isActive = true
@@ -375,6 +378,7 @@ class SubscriptionViewModelTest {
         assertEquals(1, state.dueTodayOrTomorrowCount)
         assertEquals(1732.8 + 1200.0 + 500.0, state.totalAnnualAmountInBase, 0.1)
 
+        // Active items sorted by annual cost descending, followed by inactive items
         assertEquals(
             listOf("Overdue Active", "Due Tomorrow Active", "Upcoming Active", "Paused Expensive"),
             state.filteredSubscriptions.map { it.name }

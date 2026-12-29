@@ -165,13 +165,14 @@ class SubscriptionViewModel internal constructor(
     private val _pendingLanguageSnackbar = MutableStateFlow<AppLanguage?>(null)
     val pendingLanguageSnackbar: StateFlow<AppLanguage?> = _pendingLanguageSnackbar.asStateFlow()
 
+    private var hasLocalCustomFeedsMutation = false
+    private var hasLocalSubscribedIdsMutation = false
+
     private val _customFeeds = MutableStateFlow<List<PresetFeed>>(emptyList())
     private val _subscribedFeedIds = MutableStateFlow(PresetFeedCatalog.defaultSubscribedIds)
     private val _newlySubscribedFeedIds = MutableStateFlow<Set<String>>(emptySet())
     private val _isFetchingUrlFeed = MutableStateFlow(false)
     private val _urlFeedError = MutableStateFlow<String?>(null)
-    private var hasLocalCustomFeedsMutation = false
-    private var hasLocalSubscribedIdsMutation = false
 
     val presetFeedState: StateFlow<PresetFeedUiState> = combine(
         _customFeeds,
@@ -216,12 +217,12 @@ class SubscriptionViewModel internal constructor(
 
     private fun loadSavedPresetFeeds() {
         viewModelScope.launch {
-            val (savedCustomFeeds, savedSubscribedIds) = feedStore.loadFeedSnapshotAsync()
+            val (loadedCustomFeeds, loadedSubscribedIds) = feedStore.loadFeedSnapshotAsync()
             if (!hasLocalCustomFeedsMutation) {
-                _customFeeds.value = savedCustomFeeds
+                _customFeeds.value = loadedCustomFeeds
             }
             if (!hasLocalSubscribedIdsMutation) {
-                _subscribedFeedIds.value = savedSubscribedIds
+                _subscribedFeedIds.value = loadedSubscribedIds
             }
         }
     }
@@ -327,34 +328,17 @@ class SubscriptionViewModel internal constructor(
         val sortOpt = fs.sortOption
         val query = fs.searchQuery
         val activeSubs = subs.filter { it.isActive }
-        val timeZone = TimeZone.getDefault()
-        val currentUtcDay = Subscription.localMillisToUtcDayNumber(System.currentTimeMillis(), timeZone)
 
         var totalAnnual = 0.0
         val categoryTotals = mutableMapOf<String, Double>()
-        val annualCostBySub = if (sortOpt == SortOption.ANNUAL_COST) {
-            IdentityHashMap<Subscription, Double>(subs.size)
-        } else {
-            null
-        }
-
-        var upcomingCount = 0
-        var overdueCount = 0
-        var dueSoonCount = 0
+        val activeAnnualCostsInBase = IdentityHashMap<Subscription, Double>(activeSubs.size)
 
         activeSubs.forEach { sub ->
             val subAnnualInOrig = sub.calculateAnnualCost()
             val subAnnualInBase = CurrencyManager.convert(subAnnualInOrig, sub.currency, baseCurr)
+            activeAnnualCostsInBase[sub] = subAnnualInBase
             totalAnnual += subAnnualInBase
             categoryTotals[sub.category] = (categoryTotals[sub.category] ?: 0.0) + subAnnualInBase
-            annualCostBySub?.put(sub, subAnnualInBase)
-
-            val days = sub.daysUntilBilling(currentUtcDay = currentUtcDay, timeZone = timeZone)
-            when {
-                days < 0 -> overdueCount++
-                days in 0..7 -> upcomingCount++
-            }
-            if (days in 0..1) dueSoonCount++
         }
 
         val monthlyAvg = if (totalAnnual > 0) totalAnnual / 12.0 else 0.0
@@ -368,6 +352,20 @@ class SubscriptionViewModel internal constructor(
                 colorHex = CategoryColorPalette.colorHexFor(cat)
             )
         }.sortedByDescending { it.annualAmount }
+
+        var upcomingCount = 0
+        var overdueCount = 0
+        var dueSoonCount = 0
+        val timeZone = TimeZone.getDefault()
+        val currentUtcDay = Subscription.localMillisToUtcDayNumber(System.currentTimeMillis(), timeZone)
+        activeSubs.forEach { sub ->
+            val days = sub.daysUntilBilling(currentUtcDay, timeZone)
+            when {
+                days < 0 -> overdueCount++
+                days in 0..7 -> upcomingCount++
+            }
+            if (days in 0..1) dueSoonCount++
+        }
 
         var filtered = if (category == "全部") {
             subs
@@ -388,22 +386,17 @@ class SubscriptionViewModel internal constructor(
             SortOption.NEXT_DATE -> filtered.sortedWith(
                 compareByDescending<Subscription> { it.isActive }.thenBy { it.nextBillingDate }
             )
-            SortOption.ANNUAL_COST -> {
-                val costMap = annualCostBySub ?: IdentityHashMap(filtered.size)
-                filtered.forEach { sub ->
-                    if (!costMap.containsKey(sub)) {
-                        costMap[sub] = CurrencyManager.convert(
-                            sub.calculateAnnualCost(),
-                            sub.currency,
-                            baseCurr
-                        )
-                    }
+            SortOption.ANNUAL_COST -> filtered
+                .map { sub ->
+                    val annualCostInBase = activeAnnualCostsInBase[sub]
+                        ?: CurrencyManager.convert(sub.calculateAnnualCost(), sub.currency, baseCurr)
+                    sub to annualCostInBase
                 }
-                filtered.sortedWith(
-                    compareByDescending<Subscription> { it.isActive }
-                        .thenByDescending { costMap[it] ?: 0.0 }
+                .sortedWith(
+                    compareByDescending<Pair<Subscription, Double>> { it.first.isActive }
+                        .thenByDescending { it.second }
                 )
-            }
+                .map { it.first }
             SortOption.NAME -> filtered.sortedWith(
                 compareByDescending<Subscription> { it.isActive }.thenBy { it.name.lowercase() }
             )
@@ -429,14 +422,16 @@ class SubscriptionViewModel internal constructor(
             dueTodayOrTomorrowCount = dueSoonCount,
             categoryBreakdowns = breakdowns
         )
-    }.flowOn(defaultDispatcher).stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        initialValue = SubscriptionUiState(
-            baseCurrency = _baseCurrency.value,
-            summaryPeriod = _summaryPeriod.value
+    }
+        .flowOn(defaultDispatcher)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = SubscriptionUiState(
+                baseCurrency = _baseCurrency.value,
+                summaryPeriod = _summaryPeriod.value
+            )
         )
-    )
 
     fun setAppLanguage(language: AppLanguage) {
         _appLanguage.value = language
@@ -525,10 +520,10 @@ class SubscriptionViewModel internal constructor(
             current.remove(feedId)
             _newlySubscribedFeedIds.value = _newlySubscribedFeedIds.value - feedId
         }
-        val persistedIds = current.toSet()
-        _subscribedFeedIds.value = persistedIds
+        val snapshot = current.toSet()
+        _subscribedFeedIds.value = snapshot
         viewModelScope.launch {
-            feedStore.saveSubscribedIdsAsync(persistedIds)
+            feedStore.saveSubscribedIdsAsync(snapshot)
         }
     }
 
@@ -555,10 +550,10 @@ class SubscriptionViewModel internal constructor(
                 )
             )
         }
-        val persistedFeeds = currentCustom.toList()
-        _customFeeds.value = persistedFeeds
+        val snapshot = currentCustom.toList()
+        _customFeeds.value = snapshot
         viewModelScope.launch {
-            feedStore.saveCustomFeedsAsync(persistedFeeds)
+            feedStore.saveCustomFeedsAsync(snapshot)
         }
         RemoteIconCache.prefetchIcons(getApplication(), listOf(preset.iconUrl))
         toggleFeedSubscription(PresetFeedCatalog.FEED_CUSTOM_LOCAL, true)

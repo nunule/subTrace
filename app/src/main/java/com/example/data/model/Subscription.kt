@@ -66,19 +66,16 @@ data class Subscription(
      */
     fun daysUntilBilling(currentMillis: Long = System.currentTimeMillis()): Int {
         val timeZone = TimeZone.getDefault()
-        val nowDay = localMillisToUtcDayNumber(currentMillis, timeZone)
-        return daysUntilBilling(currentUtcDay = nowDay, timeZone = timeZone)
+        val currentUtcDay = localMillisToUtcDayNumber(currentMillis, timeZone)
+        return daysUntilBilling(currentUtcDay, timeZone)
     }
 
     /**
-     * 批量计算时可复用当前日期序号与时区，避免重复获取 TimeZone 与系统时间
+     * 使用预计算的时区与当前 UTC 天数计算距离下次扣费的自然日天数，避免循环中重复查时区
      */
-    fun daysUntilBilling(
-        currentUtcDay: Long,
-        timeZone: TimeZone = TimeZone.getDefault()
-    ): Int {
-        val targetDay = localMillisToUtcDayNumber(nextBillingDate, timeZone)
-        return (targetDay - currentUtcDay).toInt()
+    fun daysUntilBilling(currentUtcDay: Long, timeZone: TimeZone): Int {
+        val targetUtcDay = localMillisToUtcDayNumber(nextBillingDate, timeZone)
+        return (targetUtcDay - currentUtcDay).toInt()
     }
 
     /**
@@ -118,25 +115,24 @@ data class Subscription(
         private const val MILLIS_PER_DAY = 86_400_000L
 
         /**
-         * 将本地时间戳转换为本地日历对应的 UTC 纪元天数，零 Calendar 分配且自动处理 DST 偏移。
+         * 将本地时间戳转换为对应的 UTC 自然日序号（零 Calendar 分配，支持 1970 年前负数时间戳与夏令时）
          */
-        internal fun localMillisToUtcDayNumber(
+        fun localMillisToUtcDayNumber(
             localMillis: Long,
             timeZone: TimeZone = TimeZone.getDefault()
         ): Long {
-            return Math.floorDiv(localMillis + timeZone.getOffset(localMillis), MILLIS_PER_DAY)
+            val offsetMillis = timeZone.getOffset(localMillis).toLong()
+            return Math.floorDiv(localMillis + offsetMillis, MILLIS_PER_DAY)
         }
 
         /**
          * 将本地时间戳对应的年月日转换为 UTC 午夜时间戳（用于 Material3 DatePicker 与无夏令时干扰的天数计算）
          */
-        fun localMillisToUtcMidnight(localMillis: Long): Long {
-            return localMillisToUtcMidnight(localMillis, TimeZone.getDefault())
-        }
+        fun localMillisToUtcMidnight(localMillis: Long): Long =
+            localMillisToUtcMidnight(localMillis, TimeZone.getDefault())
 
-        fun localMillisToUtcMidnight(localMillis: Long, timeZone: TimeZone): Long {
-            return localMillisToUtcDayNumber(localMillis, timeZone) * MILLIS_PER_DAY
-        }
+        fun localMillisToUtcMidnight(localMillis: Long, timeZone: TimeZone): Long =
+            localMillisToUtcDayNumber(localMillis, timeZone) * MILLIS_PER_DAY
 
         /**
          * 将 Material3 DatePicker 返回的 UTC 午夜时间戳转换为本地当天午夜时间戳

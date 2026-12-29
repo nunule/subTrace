@@ -45,7 +45,6 @@ import androidx.compose.ui.unit.dp
 import com.example.ui.theme.highContrastOnColor
 
 const val LARGE_FONT_SCALE_THRESHOLD = 1.5f
-
 internal val DECIMAL_AMOUNT_REGEX = Regex("^\\d*\\.?\\d{0,2}$")
 
 @Composable
@@ -214,7 +213,8 @@ fun AccessibleSwitchRow(
 }
 
 /**
- * Accessible radio icon picker tile with guaranteed 48x48dp touch target (WCAG 2.2 SC 2.5.8 & 4.1.2).
+ * Accessible radio icon picker tile with >=48dp interactive touch bounds
+ * (WCAG 2.2 SC 2.5.8, SC 2.5.5, SC 4.1.2).
  */
 @Composable
 fun AccessibleIconTile(
@@ -231,6 +231,7 @@ fun AccessibleIconTile(
         modifier = modifier
             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .minimumInteractiveComponentSize()
+            .clip(MaterialTheme.shapes.medium)
             .selectable(
                 selected = selected,
                 role = Role.RadioButton,
@@ -267,7 +268,7 @@ fun AccessibleIconTile(
 }
 
 /**
- * Accessible radio color swatch with guaranteed 48x48dp touch target, localized color name,
+ * Accessible radio color swatch with >=48dp interactive touch bounds, localized color name,
  * and non-color check mark (WCAG 2.2 SC 1.1.1, SC 1.4.1, SC 2.5.8, SC 4.1.2).
  */
 @Composable
@@ -284,6 +285,7 @@ fun AccessibleColorSwatch(
         modifier = modifier
             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .minimumInteractiveComponentSize()
+            .clip(CircleShape)
             .selectable(
                 selected = selected,
                 role = Role.RadioButton,

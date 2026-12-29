@@ -70,16 +70,19 @@ class PresetSheetsPerformanceTest {
             }
         }
 
+        // LazyRow renders quick presets and tapping populates name & amount
         composeTestRule.onNodeWithTag("quick_presets_lazy_row").assertIsDisplayed()
         composeTestRule.onNodeWithTag("quick_fill_preset_${firstFeed.id}_0").performClick()
         composeTestRule.onNodeWithTag("input_subscription_name")
             .assertTextContains(resources.presetDisplayName(firstPreset.name))
 
+        // Decimal amount filtering accepts up to 2 decimal places and rejects invalid inputs
         val amountField = composeTestRule.onNodeWithTag("input_subscription_amount")
         amountField.performTextClearance()
         amountField.performTextInput("42.75")
         amountField.assertTextContains("42.75")
 
+        // Attempting to add a 3rd decimal digit or non-numeric chars is ignored
         amountField.performTextInput("9")
         amountField.assertTextContains("42.75")
         amountField.performTextInput("abc")
@@ -123,6 +126,7 @@ class PresetSheetsPerformanceTest {
 
         composeTestRule.onNodeWithTag("preset_feeds_lazy_column").assertIsDisplayed()
 
+        // Toggle first feed switch
         val firstFeed = feeds.first()
         val initiallySubscribed = PresetFeedCatalog.defaultSubscribedIds.contains(firstFeed.id)
         val switchNode = composeTestRule.onNodeWithTag("feed_switch_${firstFeed.id}")
@@ -133,6 +137,7 @@ class PresetSheetsPerformanceTest {
         assertEquals(!initiallySubscribed, lastToggledState)
         if (!initiallySubscribed) switchNode.assertIsOn() else switchNode.assertIsOff()
 
+        // Verify decimal regex filtering in CustomPresetForm
         composeTestRule.onNodeWithTag("toggle_add_feed_panel_button").performClick()
         val customAmount = composeTestRule.onNodeWithTag("custom_preset_amount_input")
         customAmount.performTextClearance()

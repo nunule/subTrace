@@ -23,6 +23,8 @@ import com.example.ui.components.PresetFeedSubscriptionSheet
 import com.example.util.AppLanguage
 import com.example.util.LocalAppResources
 import com.example.util.LocalizationManager
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -65,19 +67,23 @@ class PresetTouchTargetTest {
             }
         }
 
+        // Open custom preset add panel
         composeTestRule.onNodeWithTag("toggle_add_feed_panel_button").performClick()
         composeTestRule.waitForIdle()
 
+        // Verify all 8 icon tiles in CustomPresetForm are >= 48dp x 48dp
         PresetCatalog.iconKeyList.take(8).forEach { (key, _) ->
             val node = composeTestRule.onNodeWithTag("custom_preset_icon_$key")
             node.assertWidthIsAtLeast(48.dp)
             node.assertHeightIsAtLeast(48.dp)
         }
 
+        // Tap an icon tile and verify selection updates
         val targetIcon = composeTestRule.onNodeWithTag("custom_preset_icon_music")
         targetIcon.performClick()
         targetIcon.assertIsSelected()
 
+        // Verify all 7 color swatches in CustomPresetForm are >= 48dp x 48dp
         PresetCatalog.accentColors.take(7).forEach { hex ->
             val node = composeTestRule.onNodeWithTag("custom_preset_color_$hex")
             node.performScrollTo()
@@ -85,6 +91,7 @@ class PresetTouchTargetTest {
             node.assertHeightIsAtLeast(48.dp)
         }
 
+        // Tap a color swatch and verify selection updates
         val targetColorHex = PresetCatalog.accentColors[2]
         val targetColor = composeTestRule.onNodeWithTag("custom_preset_color_$targetColorHex")
         targetColor.performScrollTo()
@@ -116,6 +123,7 @@ class PresetTouchTargetTest {
             }
         }
 
+        // Verify quick-fill preset card is >= 48dp x 48dp and populates fields on tap
         val firstQuickFill = composeTestRule.onNodeWithTag("quick_fill_preset_${firstFeed.id}_0")
         firstQuickFill.assertWidthIsAtLeast(48.dp)
         firstQuickFill.assertHeightIsAtLeast(48.dp)
@@ -124,6 +132,7 @@ class PresetTouchTargetTest {
         composeTestRule.onNodeWithTag("input_subscription_name")
             .assertTextContains(resources.presetDisplayName(firstPreset.name))
 
+        // Verify icon tiles in AddEditSubscriptionSheet are >= 48dp x 48dp and toggle selection
         val musicIcon = composeTestRule.onNodeWithTag("sheet_icon_music")
         musicIcon.performScrollTo()
         musicIcon.assertWidthIsAtLeast(48.dp)
@@ -131,6 +140,7 @@ class PresetTouchTargetTest {
         musicIcon.performClick()
         musicIcon.assertIsSelected()
 
+        // Verify color swatches in AddEditSubscriptionSheet are >= 48dp x 48dp and toggle selection
         val targetHex = PresetCatalog.accentColors[3]
         val colorSwatch = composeTestRule.onNodeWithTag("sheet_color_$targetHex")
         colorSwatch.performScrollTo()

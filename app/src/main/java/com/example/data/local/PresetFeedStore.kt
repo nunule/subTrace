@@ -214,9 +214,9 @@ class PresetFeedStore(
             existingId: String? = null,
             client: OkHttpClient = httpClient,
             validatePublicUrl: Boolean = true,
-            ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+            dispatcher: CoroutineDispatcher = Dispatchers.IO
         ): Result<PresetFeed> =
-            withContext(ioDispatcher) {
+            withContext(dispatcher) {
                 runCatching {
                     val normalized = if (validatePublicUrl) {
                         PublicUrlValidator.requirePublicHttpsUrl(rawUrl)
@@ -319,6 +319,6 @@ class PresetFeedStore(
             existingId = existingId,
             client = httpClient,
             validatePublicUrl = true,
-            ioDispatcher = ioDispatcher
+            dispatcher = ioDispatcher
         )
 }

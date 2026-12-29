@@ -54,6 +54,24 @@ object IconProvider {
     }
 }
 
+private class TintedPainter(
+    private val delegate: Painter,
+    private val tint: Color
+) : Painter() {
+    override val intrinsicSize: Size
+        get() = delegate.intrinsicSize
+
+    override fun DrawScope.onDraw() {
+        with(delegate) {
+            draw(
+                size = size,
+                alpha = 1f,
+                colorFilter = ColorFilter.tint(tint)
+            )
+        }
+    }
+}
+
 /**
  * Renders a cached remote HTTPS icon when [iconUrl] is valid, gracefully falling back
  * to the built-in vector icon from [IconProvider] while loading or when offline/failed.
@@ -91,35 +109,20 @@ fun SubscriptionIcon(
             .crossfade(true)
             .build()
     }
-    val vectorPainter = rememberVectorPainter(fallbackIcon)
-    val tintedFallbackPainter = remember(vectorPainter, tint) {
-        TintedPainter(delegate = vectorPainter, tint = tint)
+
+    val baseFallbackPainter = rememberVectorPainter(fallbackIcon)
+    val tintedFallbackPainter = remember(baseFallbackPainter, tint) {
+        TintedPainter(baseFallbackPainter, tint)
     }
 
     AsyncImage(
         model = request,
         imageLoader = imageLoader,
         contentDescription = contentDescription,
-        contentScale = ContentScale.Crop,
         placeholder = tintedFallbackPainter,
         error = tintedFallbackPainter,
         fallback = tintedFallbackPainter,
+        contentScale = ContentScale.Crop,
         modifier = modifier.clip(shape)
     )
-}
-
-private class TintedPainter(
-    private val delegate: Painter,
-    private val tint: Color
-) : Painter() {
-    private val colorFilter = ColorFilter.tint(tint)
-
-    override val intrinsicSize: Size
-        get() = delegate.intrinsicSize
-
-    override fun DrawScope.onDraw() {
-        with(delegate) {
-            draw(size = size, colorFilter = colorFilter)
-        }
-    }
 }
