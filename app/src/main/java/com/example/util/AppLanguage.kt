@@ -3,13 +3,16 @@ package com.example.util
 import android.content.Context
 import android.content.res.Configuration
 import androidx.annotation.StringRes
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.core.os.LocaleListCompat
 import com.example.R
 import com.example.data.model.BillingCycle
 import com.example.data.model.PresetFeed
 import com.example.data.model.PresetFeedCatalog
+import com.example.ui.theme.ThemeMode
 import com.example.ui.viewmodel.SortOption
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -67,6 +70,25 @@ class LocalizedResources(
         SortOption.NEXT_DATE -> getString(R.string.sort_next_date)
         SortOption.ANNUAL_COST -> getString(R.string.sort_annual_cost)
         SortOption.NAME -> getString(R.string.sort_name)
+    }
+
+    fun themeModeLabel(mode: ThemeMode): String = when (mode) {
+        ThemeMode.SYSTEM -> getString(R.string.theme_system)
+        ThemeMode.LIGHT -> getString(R.string.theme_light)
+        ThemeMode.DARK -> getString(R.string.theme_dark)
+    }
+
+    fun colorName(colorHex: String): String = when (colorHex.uppercase(Locale.US)) {
+        "#6366F1" -> getString(R.string.color_indigo)
+        "#10B981" -> getString(R.string.color_emerald)
+        "#3B82F6" -> getString(R.string.color_blue)
+        "#EF4444" -> getString(R.string.color_red)
+        "#F59E0B" -> getString(R.string.color_amber)
+        "#8B5CF6" -> getString(R.string.color_purple)
+        "#EC4899" -> getString(R.string.color_pink)
+        "#14B8A6" -> getString(R.string.color_teal)
+        "#64748B" -> getString(R.string.color_slate)
+        else -> getString(R.string.color_custom)
     }
 
     fun currencyDisplayName(code: String): String = when (code.uppercase(Locale.US)) {
@@ -150,6 +172,11 @@ class LocalizedResources(
         return SimpleDateFormat(pattern, locale).format(Date(millis))
     }
 
+    fun formatShortDate(millis: Long): String {
+        val pattern = getString(R.string.date_format_short)
+        return SimpleDateFormat(pattern, locale).format(Date(millis))
+    }
+
     fun formatDateWithWeekday(millis: Long): String {
         val pattern = getString(R.string.date_format_with_weekday)
         return SimpleDateFormat(pattern, locale).format(Date(millis))
@@ -182,6 +209,39 @@ object LocalizationManager {
     fun saveLanguage(context: Context, language: AppLanguage) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().putString(KEY_APP_LANGUAGE, language.code).apply()
+    }
+
+    fun applyApplicationLocale(language: AppLanguage) {
+        val locales = when (language) {
+            AppLanguage.ZH -> LocaleListCompat.forLanguageTags("zh-CN")
+            AppLanguage.EN -> LocaleListCompat.forLanguageTags("en")
+            AppLanguage.SYSTEM -> LocaleListCompat.getEmptyLocaleList()
+        }
+        if (AppCompatDelegate.getApplicationLocales() != locales) {
+            AppCompatDelegate.setApplicationLocales(locales)
+        }
+    }
+
+    fun syncLanguageWithSystem(context: Context): AppLanguage {
+        val appLocales = AppCompatDelegate.getApplicationLocales()
+        val saved = getSavedLanguage(context)
+        return if (!appLocales.isEmpty) {
+            val tag = appLocales[0]?.language.orEmpty()
+            val resolved = when {
+                tag.equals("zh", ignoreCase = true) -> AppLanguage.ZH
+                tag.equals("en", ignoreCase = true) -> AppLanguage.EN
+                else -> saved
+            }
+            if (resolved != saved) {
+                saveLanguage(context, resolved)
+            }
+            resolved
+        } else {
+            if (saved != AppLanguage.SYSTEM) {
+                applyApplicationLocale(saved)
+            }
+            saved
+        }
     }
 
     fun createLocalizedResources(baseContext: Context, language: AppLanguage): LocalizedResources {
