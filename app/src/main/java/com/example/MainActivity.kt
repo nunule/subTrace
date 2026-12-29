@@ -3,14 +3,16 @@ package com.example
 import android.Manifest
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,31 +31,40 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CreditCard
+import androidx.compose.material.icons.filled.CurrencyExchange
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.RssFeed
-import androidx.compose.material.icons.filled.Sort
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -61,6 +72,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -78,28 +90,44 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.example.data.model.CurrencyManager
 import com.example.data.model.PresetCatalog
 import com.example.data.model.Subscription
+import com.example.ui.components.AccessibleSelectableChip
+import com.example.ui.components.AccessibleSelectableRow
 import com.example.ui.components.AddEditSubscriptionSheet
 import com.example.ui.components.CurrencyDialog
-import com.example.ui.components.PresetFeedSubscriptionSheet
+import com.example.ui.components.PresetFeedsContent
+import com.example.ui.components.SectionHeading
+import com.example.ui.components.SubscriptionDetailSheet
 import com.example.ui.components.SubscriptionItemCard
 import com.example.ui.components.SummaryCard
 import com.example.ui.theme.MyApplicationTheme
+import com.example.ui.theme.ThemeMode
+import com.example.ui.viewmodel.CategorySpend
 import com.example.ui.viewmodel.SortOption
+import com.example.ui.viewmodel.SubscriptionUiState
 import com.example.ui.viewmodel.SubscriptionViewModel
+import com.example.ui.viewmodel.SummaryPeriod
 import com.example.util.AppLanguage
 import com.example.util.ExcelExporter
 import com.example.util.LocalAppResources
@@ -107,17 +135,30 @@ import com.example.util.LocalizationManager
 import com.example.util.NotificationHelper
 import com.example.util.appStrings
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
-class MainActivity : ComponentActivity() {
+private object Routes {
+    const val SUBSCRIPTIONS = "subscriptions"
+    const val ANALYTICS = "analytics"
+    const val SETTINGS = "settings"
+    const val PRESET_FEEDS = "preset_feeds"
+}
+
+private data class BottomNavTab(
+    val route: String,
+    val labelRes: Int,
+    val icon: ImageVector,
+    val testTag: String
+)
+
+class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         NotificationHelper.createNotificationChannel(this)
 
         setContent {
-            MyApplicationTheme {
-                SubscriptionApp()
-            }
+            SubscriptionApp()
         }
     }
 }
@@ -128,15 +169,25 @@ fun SubscriptionApp(
 ) {
     val context = LocalContext.current
     val appLanguage by viewModel.appLanguage.collectAsStateWithLifecycle()
+    val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+    val systemDark = isSystemInDarkTheme()
+    val isDarkTheme = when (themeMode) {
+        ThemeMode.SYSTEM -> systemDark
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+    }
     val localizedResources = remember(context, appLanguage) {
         LocalizationManager.createLocalizedResources(context, appLanguage)
     }
 
-    CompositionLocalProvider(LocalAppResources provides localizedResources) {
-        SubscriptionAppContent(
-            viewModel = viewModel,
-            currentLanguage = appLanguage
-        )
+    MyApplicationTheme(darkTheme = isDarkTheme) {
+        CompositionLocalProvider(LocalAppResources provides localizedResources) {
+            SubscriptionAppContent(
+                viewModel = viewModel,
+                currentLanguage = appLanguage,
+                currentThemeMode = themeMode
+            )
+        }
     }
 }
 
@@ -144,16 +195,20 @@ fun SubscriptionApp(
 @Composable
 private fun SubscriptionAppContent(
     viewModel: SubscriptionViewModel,
-    currentLanguage: AppLanguage
+    currentLanguage: AppLanguage,
+    currentThemeMode: ThemeMode
 ) {
     val strings = appStrings()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val pendingLanguageSnackbar by viewModel.pendingLanguageSnackbar.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    val navController = rememberNavController()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = backStackEntry?.destination?.route ?: Routes.SUBSCRIPTIONS
 
-    // Capture Activity's safe top inset so ModalBottomSheet never collides with the clock/signal bar
     val safeTopInset = WindowInsets.safeDrawing
         .only(WindowInsetsSides.Top)
         .asPaddingValues()
@@ -190,6 +245,18 @@ private fun SubscriptionAppContent(
         if (!hasNotificationPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
+    }
+
+    LaunchedEffect(pendingLanguageSnackbar) {
+        val lang = pendingLanguageSnackbar ?: return@LaunchedEffect
+        viewModel.consumePendingLanguageSnackbar()
+        val nextRes = LocalizationManager.createLocalizedResources(context, lang)
+        snackbarHostState.showSnackbar(
+            nextRes.getString(
+                R.string.snackbar_lang_changed,
+                nextRes.languageLabel(lang)
+            )
+        )
     }
 
     val excelExportLauncher = rememberLauncherForActivityResult(
@@ -232,7 +299,8 @@ private fun SubscriptionAppContent(
             val result = snackbarHostState.showSnackbar(
                 message = strings.getString(R.string.snackbar_deleted, displayName),
                 actionLabel = strings.getString(R.string.action_undo),
-                duration = SnackbarDuration.Short
+                withDismissAction = true,
+                duration = SnackbarDuration.Indefinite
             )
             if (result == SnackbarResult.ActionPerformed) {
                 viewModel.restoreSubscription(sub)
@@ -241,476 +309,422 @@ private fun SubscriptionAppContent(
     }
 
     var sortMenuExpanded by remember { mutableStateOf(false) }
-    var langMenuExpanded by remember { mutableStateOf(false) }
-    var moreMenuExpanded by remember { mutableStateOf(false) }
+    var pendingDeleteSubscription by remember { mutableStateOf<Subscription?>(null) }
+
+    val navTabs = remember {
+        listOf(
+            BottomNavTab(
+                route = Routes.SUBSCRIPTIONS,
+                labelRes = R.string.nav_subscriptions,
+                icon = Icons.Default.CreditCard,
+                testTag = "nav_tab_subscriptions"
+            ),
+            BottomNavTab(
+                route = Routes.ANALYTICS,
+                labelRes = R.string.nav_analytics,
+                icon = Icons.Default.BarChart,
+                testTag = "nav_tab_analytics"
+            ),
+            BottomNavTab(
+                route = Routes.SETTINGS,
+                labelRes = R.string.nav_settings,
+                icon = Icons.Default.Settings,
+                testTag = "nav_tab_settings"
+            )
+        )
+    }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = strings.getString(R.string.app_title),
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                },
-                actions = {
-                    Box {
-                        Surface(
-                            onClick = { langMenuExpanded = true },
-                            shape = RoundedCornerShape(999.dp),
-                            color = MaterialTheme.colorScheme.surface,
-                            modifier = Modifier
-                                .padding(end = 6.dp)
-                                .minimumInteractiveComponentSize()
-                                .testTag("language_switch_button")
-                        ) {
-                            Text(
-                                text = if (strings.isChinese()) strings.getString(R.string.lang_chip_zh)
-                                else strings.getString(R.string.lang_chip_en),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+            when (currentRoute) {
+                Routes.SUBSCRIPTIONS -> {
+                    TopAppBar(
+                        title = {
+                            SectionHeading(
+                                text = strings.getString(R.string.app_title),
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = MaterialTheme.colorScheme.onBackground,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
-                        }
+                        },
+                        actions = {
+                            Box {
+                                Surface(
+                                    onClick = { sortMenuExpanded = true },
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                    modifier = Modifier
+                                        .padding(end = 12.dp)
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("sort_menu_button")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.Sort,
+                                            contentDescription = strings.getString(R.string.cd_sort),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = strings.sortOptionLabel(uiState.sortOption),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
 
-                        DropdownMenu(
-                            expanded = langMenuExpanded,
-                            onDismissRequest = { langMenuExpanded = false }
-                        ) {
-                            AppLanguage.entries.forEach { lang ->
-                                val isSelected = lang == currentLanguage
-                                DropdownMenuItem(
-                                    text = { Text(strings.languageLabel(lang)) },
-                                    trailingIcon = if (isSelected) {
-                                        {
-                                            Icon(
-                                                imageVector = Icons.Default.Check,
-                                                contentDescription = strings.getString(R.string.cd_selected),
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
-                                    } else null,
-                                    onClick = {
-                                        langMenuExpanded = false
-                                        viewModel.setAppLanguage(lang)
-                                        val nextRes = LocalizationManager.createLocalizedResources(context, lang)
-                                        scope.launch {
-                                            snackbarHostState.showSnackbar(
-                                                nextRes.getString(
-                                                    R.string.snackbar_lang_changed,
-                                                    nextRes.languageLabel(lang)
-                                                )
-                                            )
-                                        }
-                                    },
-                                    modifier = Modifier.testTag("language_option_${lang.code}")
+                                DropdownMenu(
+                                    expanded = sortMenuExpanded,
+                                    onDismissRequest = { sortMenuExpanded = false }
+                                ) {
+                                    SortOption.entries.forEach { option ->
+                                        val isSelected = uiState.sortOption == option
+                                        DropdownMenuItem(
+                                            text = { Text(strings.sortOptionLabel(option)) },
+                                            trailingIcon = if (isSelected) {
+                                                {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Check,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
+                                            } else null,
+                                            onClick = {
+                                                viewModel.setSortOption(option)
+                                                sortMenuExpanded = false
+                                            },
+                                            modifier = Modifier.semantics { selected = isSelected }
+                                        )
+                                    }
+                                }
+                            }
+                        },
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = MaterialTheme.colorScheme.background
+                        )
+                    )
+                }
+
+                Routes.ANALYTICS -> {
+                    TopAppBar(
+                        title = {
+                            SectionHeading(
+                                text = strings.getString(R.string.analytics_title),
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = MaterialTheme.colorScheme.onBackground,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = MaterialTheme.colorScheme.background
+                        )
+                    )
+                }
+
+                Routes.SETTINGS -> {
+                    TopAppBar(
+                        title = {
+                            SectionHeading(
+                                text = strings.getString(R.string.settings_title),
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = MaterialTheme.colorScheme.onBackground,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = MaterialTheme.colorScheme.background
+                        )
+                    )
+                }
+
+                Routes.PRESET_FEEDS -> {
+                    TopAppBar(
+                        title = {
+                            SectionHeading(
+                                text = strings.getString(R.string.feeds_sheet_title),
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.onBackground,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        navigationIcon = {
+                            IconButton(
+                                onClick = { navController.popBackStack() },
+                                modifier = Modifier.testTag("preset_feeds_back_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = strings.getString(R.string.cd_back)
                                 )
                             }
-                        }
+                        },
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = MaterialTheme.colorScheme.background
+                        )
+                    )
+                }
+            }
+        },
+        bottomBar = {
+            if (currentRoute != Routes.PRESET_FEEDS) {
+                NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                ) {
+                    navTabs.forEach { tab ->
+                        val isSelected = currentRoute == tab.route
+                        NavigationBarItem(
+                            selected = isSelected,
+                            onClick = {
+                                if (!isSelected) {
+                                    navController.navigate(tab.route) {
+                                        popUpTo(navController.graph.findStartDestination().id) {
+                                            saveState = true
+                                        }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                }
+                            },
+                            icon = {
+                                Icon(
+                                    imageVector = tab.icon,
+                                    contentDescription = null
+                                )
+                            },
+                            label = {
+                                Text(
+                                    text = strings.getString(tab.labelRes),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            modifier = Modifier.testTag(tab.testTag)
+                        )
                     }
-
-                    IconButton(
-                        onClick = { viewModel.openAddSheet() },
-                        modifier = Modifier.testTag("top_right_add_button")
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Add,
-                                contentDescription = strings.getString(R.string.action_add),
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(19.dp)
-                            )
-                        }
-                    }
-
-                    Box {
-                        IconButton(
-                            onClick = { moreMenuExpanded = true },
-                            modifier = Modifier.testTag("top_more_menu_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.MoreVert,
-                                contentDescription = strings.getString(R.string.cd_more_options),
-                                tint = MaterialTheme.colorScheme.onBackground
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = moreMenuExpanded,
-                            onDismissRequest = { moreMenuExpanded = false }
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text(strings.getString(R.string.action_export_excel)) },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Default.Download,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                },
-                                onClick = {
-                                    moreMenuExpanded = false
-                                    triggerExcelExport()
-                                },
-                                modifier = Modifier.testTag("export_excel_menu_item")
-                            )
-                            DropdownMenuItem(
-                                text = { Text(strings.getString(R.string.action_manage_feeds)) },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Default.RssFeed,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                },
-                                onClick = {
-                                    moreMenuExpanded = false
-                                    viewModel.openPresetFeedsSheet()
-                                },
-                                modifier = Modifier.testTag("manage_feeds_menu_item")
-                            )
-                        }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
-                )
-            )
+                }
+            }
+        },
+        floatingActionButton = {
+            if (currentRoute == Routes.SUBSCRIPTIONS) {
+                FloatingActionButton(
+                    onClick = { viewModel.openAddSheet() },
+                    shape = CircleShape,
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.testTag("add_subscription_fab")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = strings.getString(R.string.action_add)
+                    )
+                }
+            }
         },
         containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
-        LazyColumn(
+        NavHost(
+            navController = navController,
+            startDestination = Routes.SUBSCRIPTIONS,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(0.dp)
+                .padding(innerPadding)
         ) {
-            item(key = "summary_header") {
-                SummaryCard(
-                    totalAnnualAmount = uiState.totalAnnualAmountInBase,
-                    monthlyAverageAmount = uiState.monthlyAverageAmountInBase,
-                    baseCurrencyCode = uiState.baseCurrency,
-                    activeCount = uiState.activeCount,
-                    upcomingCount7Days = uiState.upcomingCount7Days,
-                    overdueCount = uiState.overdueCount,
-                    categoryBreakdowns = uiState.categoryBreakdowns,
-                    onCurrencyClick = { viewModel.openCurrencyDialog() }
+            composable(Routes.SUBSCRIPTIONS) {
+                SubscriptionsTabContent(
+                    uiState = uiState,
+                    hasNotificationPermission = hasNotificationPermission,
+                    onSearchQueryChange = viewModel::setSearchQuery,
+                    onPeriodChange = viewModel::setSummaryPeriod,
+                    onRequestNotificationPermission = {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                    },
+                    onCategorySelect = viewModel::setCategoryFilter,
+                    onAddClick = viewModel::openAddSheet,
+                    onCardClick = viewModel::openDetailSheet,
+                    onEditClick = viewModel::openEditSheet,
+                    onRenewClick = { sub ->
+                        val displayName = strings.presetDisplayName(sub.name)
+                        viewModel.markAsRenewed(sub)
+                        scope.launch {
+                            snackbarHostState.showSnackbar(
+                                strings.getString(R.string.snackbar_renewed, displayName)
+                            )
+                        }
+                    },
+                    onToggleActiveClick = { sub ->
+                        val displayName = strings.presetDisplayName(sub.name)
+                        val willBeActive = !sub.isActive
+                        viewModel.toggleSubscriptionActive(sub)
+                        scope.launch {
+                            snackbarHostState.showSnackbar(
+                                if (willBeActive) strings.getString(R.string.snackbar_resumed, displayName)
+                                else strings.getString(R.string.snackbar_paused, displayName)
+                            )
+                        }
+                    },
+                    onTestReminderClick = { sub ->
+                        val displayName = strings.presetDisplayName(sub.name)
+                        val sent = viewModel.sendTestReminder(sub)
+                        scope.launch {
+                            snackbarHostState.showSnackbar(
+                                if (sent) strings.getString(R.string.snackbar_test_sent, displayName)
+                                else strings.getString(R.string.snackbar_test_blocked)
+                            )
+                        }
+                    },
+                    onRequestDelete = { sub -> pendingDeleteSubscription = sub }
                 )
-                Spacer(modifier = Modifier.height(14.dp))
             }
 
-            if (!hasNotificationPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                item(key = "permission_banner") {
-                    Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Notifications,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column {
-                                    Text(
-                                        text = strings.getString(R.string.perm_title),
-                                        style = MaterialTheme.typography.titleSmall
-                                    )
-                                    Text(
-                                        text = strings.getString(R.string.perm_desc),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Button(
-                                onClick = { permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
-                                shape = RoundedCornerShape(999.dp),
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
-                            ) {
-                                Text(strings.getString(R.string.action_enable), fontSize = 12.sp)
-                            }
+            composable(Routes.ANALYTICS) {
+                AnalyticsTabContent(
+                    uiState = uiState,
+                    onPeriodChange = viewModel::setSummaryPeriod
+                )
+            }
+
+            composable(Routes.SETTINGS) {
+                val presetFeedState by viewModel.presetFeedState.collectAsStateWithLifecycle()
+                SettingsTabContent(
+                    baseCurrency = uiState.baseCurrency,
+                    currentLanguage = currentLanguage,
+                    currentThemeMode = currentThemeMode,
+                    hasNotificationPermission = hasNotificationPermission,
+                    subscribedFeedCount = presetFeedState.subscribedIds.size,
+                    totalFeedCount = presetFeedState.allFeeds.size,
+                    onSelectThemeMode = viewModel::setThemeMode,
+                    onCurrencyClick = viewModel::openCurrencyDialog,
+                    onSelectLanguage = viewModel::setAppLanguage,
+                    onRequestNotificationPermission = {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                         }
-                    }
-                    Spacer(modifier = Modifier.height(14.dp))
-                }
+                    },
+                    onManageFeedsClick = { navController.navigate(Routes.PRESET_FEEDS) },
+                    onExportExcelClick = { triggerExcelExport() }
+                )
             }
 
-            item(key = "filter_sort_bar") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    PresetCatalog.categories.forEach { cat ->
-                        val isSelected = uiState.selectedCategory == cat
-                        Surface(
-                            onClick = { viewModel.setCategoryFilter(cat) },
-                            shape = RoundedCornerShape(999.dp),
-                            color = if (isSelected) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.surface,
-                            modifier = Modifier.minimumInteractiveComponentSize()
-                        ) {
-                            Text(
-                                text = strings.categoryLabel(cat),
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                color = if (isSelected) MaterialTheme.colorScheme.onPrimary
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+            composable(Routes.PRESET_FEEDS) {
+                val presetFeedState by viewModel.presetFeedState.collectAsStateWithLifecycle()
+                PresetFeedsContent(
+                    feeds = presetFeedState.allFeeds,
+                    subscribedIds = presetFeedState.subscribedIds,
+                    newlySubscribedIds = presetFeedState.newlySubscribedIds,
+                    isFetchingUrl = presetFeedState.isFetchingUrl,
+                    urlError = presetFeedState.urlError,
+                    showSheetHeader = false,
+                    onToggleFeed = { feed, checked ->
+                        viewModel.toggleFeedSubscription(feed.id, checked)
+                        val title = strings.feedTitle(feed)
+                        scope.launch {
+                            snackbarHostState.showSnackbar(
+                                if (checked) strings.getString(
+                                    R.string.snackbar_feed_subscribed,
+                                    title,
+                                    feed.items.size
+                                )
+                                else strings.getString(R.string.snackbar_feed_unsubscribed, title)
                             )
                         }
-                    }
-                }
-                Spacer(modifier = Modifier.height(16.dp))
-            }
-
-            item(key = "list_header") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 4.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text(
-                            text = if (uiState.selectedCategory == "全部") {
-                                strings.getString(R.string.list_title_all)
-                            } else {
-                                strings.categoryLabel(uiState.selectedCategory)
+                    },
+                    onAddCustomPreset = { preset ->
+                        viewModel.addCustomPreset(preset)
+                        scope.launch {
+                            snackbarHostState.showSnackbar(
+                                strings.getString(R.string.snackbar_custom_preset_added, preset.name)
+                            )
+                        }
+                    },
+                    onSubscribeUrl = { url ->
+                        viewModel.subscribeFeedFromUrl(
+                            url = url,
+                            onSuccess = { feed ->
+                                scope.launch {
+                                    snackbarHostState.showSnackbar(
+                                        strings.getString(
+                                            R.string.snackbar_feed_subscribed,
+                                            strings.feedTitle(feed),
+                                            feed.items.size
+                                        )
+                                    )
+                                }
                             },
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onBackground,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = "${uiState.filteredSubscriptions.size}",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontFeatureSettings = "tnum"
-                            ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Box {
-                            Surface(
-                                onClick = { sortMenuExpanded = true },
-                                shape = RoundedCornerShape(999.dp),
-                                color = Color.Transparent,
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("sort_menu_button")
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Sort,
-                                        contentDescription = strings.getString(R.string.cd_sort),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(3.dp))
-                                    Text(
-                                        text = strings.sortOptionLabel(uiState.sortOption),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1
+                            onError = { err ->
+                                scope.launch {
+                                    snackbarHostState.showSnackbar(
+                                        strings.getString(R.string.feeds_url_error_generic, err)
                                     )
                                 }
                             }
-
-                            DropdownMenu(
-                                expanded = sortMenuExpanded,
-                                onDismissRequest = { sortMenuExpanded = false }
-                            ) {
-                                SortOption.entries.forEach { option ->
-                                    DropdownMenuItem(
-                                        text = { Text(strings.sortOptionLabel(option)) },
-                                        onClick = {
-                                            viewModel.setSortOption(option)
-                                            sortMenuExpanded = false
-                                        }
+                        )
+                    },
+                    onRefreshUrlFeed = { feed ->
+                        viewModel.refreshUrlFeed(
+                            feed = feed,
+                            onSuccess = { refreshed ->
+                                scope.launch {
+                                    snackbarHostState.showSnackbar(
+                                        strings.getString(
+                                            R.string.snackbar_feed_refreshed,
+                                            strings.feedTitle(refreshed),
+                                            refreshed.items.size
+                                        )
+                                    )
+                                }
+                            },
+                            onError = { err ->
+                                scope.launch {
+                                    snackbarHostState.showSnackbar(
+                                        strings.getString(R.string.feeds_url_error_generic, err)
                                     )
                                 }
                             }
-                        }
-
-                        Surface(
-                            onClick = { triggerExcelExport() },
-                            shape = RoundedCornerShape(999.dp),
-                            color = MaterialTheme.colorScheme.surface,
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .testTag("export_excel_chip")
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Download,
-                                    contentDescription = strings.getString(R.string.action_export_excel),
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(13.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = strings.getString(R.string.action_export_short),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    fontSize = 11.sp
-                                )
-                            }
-                        }
-                    }
-                }
-                Spacer(modifier = Modifier.height(6.dp))
-            }
-
-            if (uiState.filteredSubscriptions.isEmpty()) {
-                item(key = "empty_state") {
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 8.dp),
-                        shape = RoundedCornerShape(22.dp),
-                        color = MaterialTheme.colorScheme.surface
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 24.dp, vertical = 40.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(
-                                text = if (uiState.selectedCategory == "全部") {
-                                    strings.getString(R.string.empty_all_title)
-                                } else {
-                                    strings.getString(R.string.empty_category_title)
-                                },
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
+                        )
+                    },
+                    onDeleteCustomFeed = { feed ->
+                        val title = strings.feedTitle(feed)
+                        viewModel.deleteCustomFeed(feed)
+                        scope.launch {
+                            snackbarHostState.showSnackbar(
+                                strings.getString(R.string.snackbar_feed_deleted, title)
                             )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = strings.getString(R.string.empty_subtitle),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(modifier = Modifier.height(20.dp))
-                            Button(
-                                onClick = { viewModel.openAddSheet() },
-                                shape = RoundedCornerShape(999.dp)
-                            ) {
-                                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(strings.getString(R.string.action_add_now))
-                            }
                         }
-                    }
-                }
-            } else {
-                val filteredList = uiState.filteredSubscriptions
-                itemsIndexed(
-                    items = filteredList,
-                    key = { _, item -> item.id }
-                ) { index, subscription ->
-                    val displayName = strings.presetDisplayName(subscription.name)
-                    SubscriptionItemCard(
-                        subscription = subscription,
-                        baseCurrencyCode = uiState.baseCurrency,
-                        isFirst = index == 0,
-                        isLast = index == filteredList.lastIndex,
-                        onClick = { viewModel.openEditSheet(subscription) },
-                        onRenewClick = {
-                            viewModel.markAsRenewed(subscription)
-                            scope.launch {
-                                snackbarHostState.showSnackbar(
-                                    strings.getString(R.string.snackbar_renewed, displayName)
-                                )
-                            }
-                        },
-                        onToggleActiveClick = {
-                            val willBeActive = !subscription.isActive
-                            viewModel.toggleSubscriptionActive(subscription)
-                            scope.launch {
-                                snackbarHostState.showSnackbar(
-                                    if (willBeActive) strings.getString(R.string.snackbar_resumed, displayName)
-                                    else strings.getString(R.string.snackbar_paused, displayName)
-                                )
-                            }
-                        },
-                        onTestReminderClick = {
-                            val sent = viewModel.sendTestReminder(subscription)
-                            scope.launch {
-                                snackbarHostState.showSnackbar(
-                                    if (sent) strings.getString(R.string.snackbar_test_sent, displayName)
-                                    else strings.getString(R.string.snackbar_test_blocked)
-                                )
-                            }
-                        },
-                        onDeleteClick = { deleteWithUndo(subscription) }
-                    )
-                    if (index < filteredList.lastIndex) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                    }
-                }
-            }
-
-            item(key = "bottom_spacer") {
-                Spacer(modifier = Modifier.height(32.dp))
+                    },
+                    onClearUrlError = { viewModel.clearUrlFeedError() },
+                    modifier = Modifier.testTag("preset_feeds_screen")
+                )
             }
         }
     }
 
     SubscriptionSheetsAndDialogs(
         viewModel = viewModel,
+        subscriptions = uiState.subscriptions,
         baseCurrency = uiState.baseCurrency,
         safeTopInset = safeTopInset,
         snackbarHostState = snackbarHostState,
+        pendingDeleteSubscription = pendingDeleteSubscription,
+        onRequestDelete = { sub -> pendingDeleteSubscription = sub },
+        onClearPendingDelete = { pendingDeleteSubscription = null },
+        onNavigateToPresetFeeds = { navController.navigate(Routes.PRESET_FEEDS) },
         onDeleteWithUndo = ::deleteWithUndo
     )
 }
@@ -719,26 +733,74 @@ private fun SubscriptionAppContent(
 @Composable
 private fun SubscriptionSheetsAndDialogs(
     viewModel: SubscriptionViewModel,
+    subscriptions: List<Subscription>,
     baseCurrency: String,
     safeTopInset: Dp,
     snackbarHostState: SnackbarHostState,
+    pendingDeleteSubscription: Subscription?,
+    onRequestDelete: (Subscription) -> Unit,
+    onClearPendingDelete: () -> Unit,
+    onNavigateToPresetFeeds: () -> Unit,
     onDeleteWithUndo: (Subscription) -> Unit
 ) {
     val strings = appStrings()
     val dialogState by viewModel.dialogState.collectAsStateWithLifecycle()
     val presetFeedState by viewModel.presetFeedState.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val feedsSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val addEditSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val detailSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    val detailSub = dialogState.detailSubscription?.let { current ->
+        subscriptions.firstOrNull { it.id == current.id }
+    }
+    if (detailSub != null && !dialogState.isAddEditSheetOpen) {
+        SubscriptionDetailSheet(
+            sheetState = detailSheetState,
+            subscription = detailSub,
+            baseCurrencyCode = baseCurrency,
+            topSafeInset = safeTopInset,
+            onDismiss = { viewModel.closeDetailSheet() },
+            onEditClick = { viewModel.openEditSheet(detailSub) },
+            onRenewClick = {
+                val displayName = strings.presetDisplayName(detailSub.name)
+                viewModel.markAsRenewed(detailSub)
+                viewModel.closeDetailSheet()
+                scope.launch {
+                    snackbarHostState.showSnackbar(
+                        strings.getString(R.string.snackbar_renewed, displayName)
+                    )
+                }
+            },
+            onToggleActiveClick = {
+                val displayName = strings.presetDisplayName(detailSub.name)
+                val willBeActive = !detailSub.isActive
+                viewModel.toggleSubscriptionActive(detailSub)
+                viewModel.closeDetailSheet()
+                scope.launch {
+                    snackbarHostState.showSnackbar(
+                        if (willBeActive) strings.getString(R.string.snackbar_resumed, displayName)
+                        else strings.getString(R.string.snackbar_paused, displayName)
+                    )
+                }
+            },
+            onDeleteClick = {
+                viewModel.closeDetailSheet()
+                onRequestDelete(detailSub)
+            }
+        )
+    }
 
     if (dialogState.isAddEditSheetOpen) {
         AddEditSubscriptionSheet(
-            sheetState = sheetState,
+            sheetState = addEditSheetState,
             initialSubscription = dialogState.editingSubscription,
             subscribedFeeds = presetFeedState.subscribedFeeds,
             totalFeedCount = presetFeedState.allFeeds.size,
             newlySubscribedFeedIds = presetFeedState.newlySubscribedIds,
-            onManageFeedsClick = { viewModel.openPresetFeedsSheet() },
+            onManageFeedsClick = {
+                viewModel.closeSheet()
+                onNavigateToPresetFeeds()
+            },
             topSafeInset = safeTopInset,
             onDismiss = { viewModel.closeSheet() },
             onSave = { sub ->
@@ -755,98 +817,10 @@ private fun SubscriptionSheetsAndDialogs(
                     snackbarHostState.showSnackbar(msg)
                 }
             },
-            onDelete = { sub -> onDeleteWithUndo(sub) }
-        )
-    }
-
-    if (dialogState.isPresetFeedsSheetOpen) {
-        PresetFeedSubscriptionSheet(
-            sheetState = feedsSheetState,
-            feeds = presetFeedState.allFeeds,
-            subscribedIds = presetFeedState.subscribedIds,
-            newlySubscribedIds = presetFeedState.newlySubscribedIds,
-            isFetchingUrl = presetFeedState.isFetchingUrl,
-            urlError = presetFeedState.urlError,
-            topSafeInset = safeTopInset,
-            onToggleFeed = { feed, checked ->
-                viewModel.toggleFeedSubscription(feed.id, checked)
-                val title = strings.feedTitle(feed)
-                scope.launch {
-                    snackbarHostState.showSnackbar(
-                        if (checked) strings.getString(
-                            R.string.snackbar_feed_subscribed,
-                            title,
-                            feed.items.size
-                        )
-                        else strings.getString(R.string.snackbar_feed_unsubscribed, title)
-                    )
-                }
-            },
-            onAddCustomPreset = { preset ->
-                viewModel.addCustomPreset(preset)
-                scope.launch {
-                    snackbarHostState.showSnackbar(
-                        strings.getString(R.string.snackbar_custom_preset_added, preset.name)
-                    )
-                }
-            },
-            onSubscribeUrl = { url ->
-                viewModel.subscribeFeedFromUrl(
-                    url = url,
-                    onSuccess = { feed ->
-                        scope.launch {
-                            snackbarHostState.showSnackbar(
-                                strings.getString(
-                                    R.string.snackbar_feed_subscribed,
-                                    strings.feedTitle(feed),
-                                    feed.items.size
-                                )
-                            )
-                        }
-                    },
-                    onError = { err ->
-                        scope.launch {
-                            snackbarHostState.showSnackbar(
-                                strings.getString(R.string.feeds_url_error_generic, err)
-                            )
-                        }
-                    }
-                )
-            },
-            onRefreshUrlFeed = { feed ->
-                viewModel.refreshUrlFeed(
-                    feed = feed,
-                    onSuccess = { refreshed ->
-                        scope.launch {
-                            snackbarHostState.showSnackbar(
-                                strings.getString(
-                                    R.string.snackbar_feed_refreshed,
-                                    strings.feedTitle(refreshed),
-                                    refreshed.items.size
-                                )
-                            )
-                        }
-                    },
-                    onError = { err ->
-                        scope.launch {
-                            snackbarHostState.showSnackbar(
-                                strings.getString(R.string.feeds_url_error_generic, err)
-                            )
-                        }
-                    }
-                )
-            },
-            onDeleteCustomFeed = { feed ->
-                val title = strings.feedTitle(feed)
-                viewModel.deleteCustomFeed(feed)
-                scope.launch {
-                    snackbarHostState.showSnackbar(
-                        strings.getString(R.string.snackbar_feed_deleted, title)
-                    )
-                }
-            },
-            onClearUrlError = { viewModel.clearUrlFeedError() },
-            onDismiss = { viewModel.closePresetFeedsSheet() }
+            onDelete = { sub ->
+                viewModel.closeSheet()
+                onRequestDelete(sub)
+            }
         )
     }
 
@@ -862,6 +836,729 @@ private fun SubscriptionSheetsAndDialogs(
                 }
             },
             onDismiss = { viewModel.closeCurrencyDialog() }
+        )
+    }
+
+    val deleteTarget = pendingDeleteSubscription
+    if (deleteTarget != null) {
+        val targetName = strings.presetDisplayName(deleteTarget.name)
+        AlertDialog(
+            onDismissRequest = onClearPendingDelete,
+            title = {
+                SectionHeading(
+                    text = strings.getString(R.string.delete_confirm_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            },
+            text = {
+                Text(
+                    text = strings.getString(R.string.delete_confirm_message, targetName),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onClearPendingDelete()
+                        onDeleteWithUndo(deleteTarget)
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    ),
+                    shape = CircleShape,
+                    modifier = Modifier.testTag("confirm_delete_button")
+                ) {
+                    Text(strings.getString(R.string.action_delete))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = onClearPendingDelete,
+                    modifier = Modifier.testTag("cancel_delete_button")
+                ) {
+                    Text(strings.getString(R.string.action_cancel))
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun SubscriptionsTabContent(
+    uiState: SubscriptionUiState,
+    hasNotificationPermission: Boolean,
+    onSearchQueryChange: (String) -> Unit,
+    onPeriodChange: (SummaryPeriod) -> Unit,
+    onRequestNotificationPermission: () -> Unit,
+    onCategorySelect: (String) -> Unit,
+    onAddClick: () -> Unit,
+    onCardClick: (Subscription) -> Unit,
+    onEditClick: (Subscription) -> Unit,
+    onRenewClick: (Subscription) -> Unit,
+    onToggleActiveClick: (Subscription) -> Unit,
+    onTestReminderClick: (Subscription) -> Unit,
+    onRequestDelete: (Subscription) -> Unit
+) {
+    val strings = appStrings()
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        item(key = "search_bar") {
+            OutlinedTextField(
+                value = uiState.searchQuery,
+                onValueChange = onSearchQueryChange,
+                placeholder = {
+                    Text(
+                        text = strings.getString(R.string.search_subscriptions_placeholder),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                },
+                trailingIcon = if (uiState.searchQuery.isNotEmpty()) {
+                    {
+                        IconButton(onClick = { onSearchQueryChange("") }) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = strings.getString(R.string.cd_clear_search)
+                            )
+                        }
+                    }
+                } else null,
+                singleLine = true,
+                shape = CircleShape,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("search_subscriptions_input")
+            )
+        }
+
+        item(key = "summary_header") {
+            SummaryCard(
+                totalAnnualAmount = uiState.totalAnnualAmountInBase,
+                monthlyAverageAmount = uiState.monthlyAverageAmountInBase,
+                baseCurrencyCode = uiState.baseCurrency,
+                activeCount = uiState.activeCount,
+                upcomingCount7Days = uiState.upcomingCount7Days,
+                overdueCount = uiState.overdueCount,
+                categoryBreakdowns = uiState.categoryBreakdowns,
+                selectedPeriod = uiState.summaryPeriod,
+                onPeriodChange = onPeriodChange,
+                showCategoryBreakdown = false
+            )
+        }
+
+        if (!hasNotificationPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            item(key = "permission_banner") {
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Notifications,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Text(
+                                    text = strings.getString(R.string.perm_title),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = strings.getString(R.string.perm_desc),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Button(
+                            onClick = onRequestNotificationPermission,
+                            shape = CircleShape,
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = strings.getString(R.string.action_enable),
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        item(key = "filter_bar") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                PresetCatalog.categories.forEach { cat ->
+                    AccessibleSelectableChip(
+                        label = strings.categoryLabel(cat),
+                        selected = uiState.selectedCategory == cat,
+                        onClick = { onCategorySelect(cat) }
+                    )
+                }
+            }
+        }
+
+        if (uiState.filteredSubscriptions.isEmpty()) {
+            item(key = "empty_state") {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp),
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp, vertical = 36.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        SectionHeading(
+                            text = when {
+                                uiState.searchQuery.isNotBlank() -> strings.getString(R.string.empty_search_title)
+                                uiState.selectedCategory == "全部" -> strings.getString(R.string.empty_all_title)
+                                else -> strings.getString(R.string.empty_category_title)
+                            },
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = strings.getString(R.string.empty_subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(18.dp))
+                        Button(
+                            onClick = onAddClick,
+                            shape = CircleShape
+                        ) {
+                            Icon(
+                                Icons.Default.Add,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(strings.getString(R.string.action_add_now))
+                        }
+                    }
+                }
+            }
+        } else {
+            if (uiState.activeSubscriptions.isNotEmpty()) {
+                item(key = "active_section_header") {
+                    SectionCountHeader(
+                        title = if (uiState.pausedSubscriptions.isNotEmpty()) {
+                            strings.getString(R.string.section_active)
+                        } else if (uiState.selectedCategory == "全部") {
+                            strings.getString(R.string.list_title_all)
+                        } else {
+                            strings.categoryLabel(uiState.selectedCategory)
+                        },
+                        count = uiState.activeSubscriptions.size
+                    )
+                }
+
+                items(
+                    items = uiState.activeSubscriptions,
+                    key = { it.id }
+                ) { subscription ->
+                    SubscriptionItemCard(
+                        subscription = subscription,
+                        baseCurrencyCode = uiState.baseCurrency,
+                        onClick = { onCardClick(subscription) },
+                        onEditClick = { onEditClick(subscription) },
+                        onRenewClick = { onRenewClick(subscription) },
+                        onToggleActiveClick = { onToggleActiveClick(subscription) },
+                        onTestReminderClick = { onTestReminderClick(subscription) },
+                        onDeleteClick = { onRequestDelete(subscription) }
+                    )
+                }
+            }
+
+            if (uiState.pausedSubscriptions.isNotEmpty()) {
+                item(key = "paused_section_header") {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    SectionCountHeader(
+                        title = strings.getString(R.string.section_paused),
+                        count = uiState.pausedSubscriptions.size
+                    )
+                }
+
+                items(
+                    items = uiState.pausedSubscriptions,
+                    key = { it.id }
+                ) { subscription ->
+                    SubscriptionItemCard(
+                        subscription = subscription,
+                        baseCurrencyCode = uiState.baseCurrency,
+                        onClick = { onCardClick(subscription) },
+                        onEditClick = { onEditClick(subscription) },
+                        onRenewClick = { onRenewClick(subscription) },
+                        onToggleActiveClick = { onToggleActiveClick(subscription) },
+                        onTestReminderClick = { onTestReminderClick(subscription) },
+                        onDeleteClick = { onRequestDelete(subscription) }
+                    )
+                }
+            }
+        }
+
+        item(key = "fab_bottom_clearance") {
+            Spacer(modifier = Modifier.height(88.dp))
+        }
+    }
+}
+
+@Composable
+private fun SectionCountHeader(
+    title: String,
+    count: Int
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        SectionHeading(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false)
+        )
+        Text(
+            text = "$count",
+            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun AnalyticsTabContent(
+    uiState: SubscriptionUiState,
+    onPeriodChange: (SummaryPeriod) -> Unit
+) {
+    val strings = appStrings()
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("analytics_screen"),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item(key = "analytics_summary_card") {
+            SummaryCard(
+                totalAnnualAmount = uiState.totalAnnualAmountInBase,
+                monthlyAverageAmount = uiState.monthlyAverageAmountInBase,
+                baseCurrencyCode = uiState.baseCurrency,
+                activeCount = uiState.activeCount,
+                upcomingCount7Days = uiState.upcomingCount7Days,
+                overdueCount = uiState.overdueCount,
+                categoryBreakdowns = uiState.categoryBreakdowns,
+                selectedPeriod = uiState.summaryPeriod,
+                onPeriodChange = onPeriodChange,
+                showCategoryBreakdown = true
+            )
+        }
+
+        item(key = "analytics_breakdown_heading") {
+            SectionHeading(
+                text = strings.getString(R.string.analytics_breakdown_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+            )
+        }
+
+        if (uiState.categoryBreakdowns.isEmpty()) {
+            item(key = "analytics_empty") {
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = strings.getString(R.string.analytics_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(20.dp)
+                    )
+                }
+            }
+        } else {
+            items(
+                items = uiState.categoryBreakdowns,
+                key = { it.category }
+            ) { item ->
+                AnalyticsCategoryRow(
+                    item = item,
+                    baseCurrencyCode = uiState.baseCurrency
+                )
+            }
+        }
+
+        item(key = "analytics_bottom_spacer") {
+            Spacer(modifier = Modifier.height(24.dp))
+        }
+    }
+}
+
+@Composable
+private fun AnalyticsCategoryRow(
+    item: CategorySpend,
+    baseCurrencyCode: String
+) {
+    val strings = appStrings()
+    val fallback = MaterialTheme.colorScheme.primary
+    val dotColor = remember(item.colorHex, fallback) {
+        runCatching { Color(android.graphics.Color.parseColor(item.colorHex)) }
+            .getOrDefault(fallback)
+    }
+    val monthlyAmount = item.annualAmount / 12.0
+
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .clip(CircleShape)
+                        .background(dotColor)
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = strings.categoryLabel(item.category),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "${(item.percentage * 100f).roundToInt()}%",
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = CurrencyManager.formatAmount(item.annualAmount, baseCurrencyCode),
+                    style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "${CurrencyManager.formatAmount(monthlyAmount, baseCurrencyCode)}${strings.getString(R.string.summary_per_month)}",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsTabContent(
+    baseCurrency: String,
+    currentLanguage: AppLanguage,
+    currentThemeMode: ThemeMode,
+    hasNotificationPermission: Boolean,
+    subscribedFeedCount: Int,
+    totalFeedCount: Int,
+    onSelectThemeMode: (ThemeMode) -> Unit,
+    onCurrencyClick: () -> Unit,
+    onSelectLanguage: (AppLanguage) -> Unit,
+    onRequestNotificationPermission: () -> Unit,
+    onManageFeedsClick: () -> Unit,
+    onExportExcelClick: () -> Unit
+) {
+    val strings = appStrings()
+    var langMenuExpanded by remember { mutableStateOf(false) }
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("settings_screen"),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item(key = "settings_appearance") {
+            SectionHeading(
+                text = strings.getString(R.string.settings_appearance),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+            )
+            Surface(
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.selectableGroup()) {
+                    ThemeMode.entries.forEachIndexed { index, mode ->
+                        val isSelected = currentThemeMode == mode
+                        AccessibleSelectableRow(
+                            selected = isSelected,
+                            onClick = { onSelectThemeMode(mode) },
+                            modifier = Modifier.testTag("theme_option_${mode.code}")
+                        ) {
+                            Text(
+                                text = strings.themeModeLabel(mode),
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        if (index < ThemeMode.entries.lastIndex) {
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant,
+                                thickness = 0.5.dp,
+                                modifier = Modifier.padding(horizontal = 14.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        item(key = "settings_general") {
+            SectionHeading(
+                text = strings.getString(R.string.settings_general),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+            )
+            Surface(
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column {
+                    SettingsActionRow(
+                        icon = Icons.Default.CurrencyExchange,
+                        title = strings.getString(R.string.settings_currency),
+                        subtitle = "$baseCurrency (${CurrencyManager.getSymbol(baseCurrency)})",
+                        onClick = onCurrencyClick,
+                        modifier = Modifier.testTag("currency_switch_button")
+                    )
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                        thickness = 0.5.dp,
+                        modifier = Modifier.padding(horizontal = 14.dp)
+                    )
+                    Box {
+                        SettingsActionRow(
+                            icon = Icons.Default.Language,
+                            title = strings.getString(R.string.settings_language),
+                            subtitle = strings.languageLabel(currentLanguage),
+                            onClick = { langMenuExpanded = true },
+                            modifier = Modifier.testTag("language_switch_button")
+                        )
+                        DropdownMenu(
+                            expanded = langMenuExpanded,
+                            onDismissRequest = { langMenuExpanded = false }
+                        ) {
+                            AppLanguage.entries.forEach { lang ->
+                                val isSelected = lang == currentLanguage
+                                DropdownMenuItem(
+                                    text = { Text(strings.languageLabel(lang)) },
+                                    trailingIcon = if (isSelected) {
+                                        {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    } else null,
+                                    onClick = {
+                                        langMenuExpanded = false
+                                        onSelectLanguage(lang)
+                                    },
+                                    modifier = Modifier
+                                        .semantics { selected = isSelected }
+                                        .testTag("language_option_${lang.code}")
+                                )
+                            }
+                        }
+                    }
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                        thickness = 0.5.dp,
+                        modifier = Modifier.padding(horizontal = 14.dp)
+                    )
+                    SettingsActionRow(
+                        icon = Icons.Default.Notifications,
+                        title = strings.getString(R.string.settings_notifications),
+                        subtitle = if (hasNotificationPermission) {
+                            strings.getString(R.string.settings_notifications_enabled)
+                        } else {
+                            strings.getString(R.string.settings_notifications_disabled)
+                        },
+                        onClick = onRequestNotificationPermission
+                    )
+                }
+            }
+        }
+
+        item(key = "settings_data") {
+            SectionHeading(
+                text = strings.getString(R.string.settings_data),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+            )
+            Surface(
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column {
+                    SettingsActionRow(
+                        icon = Icons.Default.RssFeed,
+                        title = strings.getString(R.string.settings_preset_feeds),
+                        subtitle = strings.getString(
+                            R.string.feeds_manage_button,
+                            subscribedFeedCount,
+                            totalFeedCount
+                        ),
+                        onClick = onManageFeedsClick,
+                        modifier = Modifier.testTag("settings_preset_feeds_button")
+                    )
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                        thickness = 0.5.dp,
+                        modifier = Modifier.padding(horizontal = 14.dp)
+                    )
+                    SettingsActionRow(
+                        icon = Icons.Default.Download,
+                        title = strings.getString(R.string.settings_export_excel),
+                        subtitle = null,
+                        onClick = onExportExcelClick,
+                        modifier = Modifier.testTag("settings_export_excel_button")
+                    )
+                }
+            }
+        }
+
+        item(key = "settings_bottom_spacer") {
+            Spacer(modifier = Modifier.height(24.dp))
+        }
+    }
+}
+
+@Composable
+private fun SettingsActionRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .minimumInteractiveComponentSize()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.weight(1f)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Icon(
+            imageVector = Icons.Default.ChevronRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp)
         )
     }
 }

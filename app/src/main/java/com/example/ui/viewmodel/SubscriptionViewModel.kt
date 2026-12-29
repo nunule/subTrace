@@ -14,6 +14,7 @@ import com.example.data.model.PresetFeedCatalog
 import com.example.data.model.PresetService
 import com.example.data.model.Subscription
 import com.example.data.repository.SubscriptionRepository
+import com.example.ui.theme.ThemeMode
 import com.example.util.AppLanguage
 import com.example.util.ExcelExporter
 import com.example.util.LocalizationManager
@@ -42,6 +43,33 @@ data class CategorySpend(
     val colorHex: String
 )
 
+enum class SummaryPeriod(val code: String) {
+    MONTHLY("monthly"),
+    YEARLY("yearly");
+
+    companion object {
+        fun fromCode(code: String?): SummaryPeriod {
+            return entries.firstOrNull { it.code.equals(code, ignoreCase = true) } ?: YEARLY
+        }
+    }
+}
+
+object CategoryColorPalette {
+    private val fixedColors = mapOf(
+        "AI效率工具" to "#10A37F",
+        "影视流媒体" to "#E50914",
+        "音乐音频" to "#1DB954",
+        "云存储" to "#007AFF",
+        "游戏娱乐" to "#8B5CF6",
+        "健身运动" to "#F59E0B",
+        "生活日常" to "#14B8A6",
+        "安全隐私" to "#3B82F6",
+        "其他" to "#64748B"
+    )
+
+    fun colorHexFor(category: String): String = fixedColors[category] ?: "#6366F1"
+}
+
 enum class SortOption(val label: String) {
     NEXT_DATE("到期时间"),
     ANNUAL_COST("年支出从高到低"),
@@ -51,8 +79,17 @@ enum class SortOption(val label: String) {
 data class DialogState(
     val isAddEditSheetOpen: Boolean = false,
     val editingSubscription: Subscription? = null,
+    val detailSubscription: Subscription? = null,
     val isCurrencyDialogOpen: Boolean = false,
     val isPresetFeedsSheetOpen: Boolean = false
+)
+
+private data class FilterSortState(
+    val baseCurrency: String,
+    val selectedCategory: String,
+    val sortOption: SortOption,
+    val searchQuery: String,
+    val summaryPeriod: SummaryPeriod
 )
 
 data class PresetFeedUiState(
@@ -69,9 +106,13 @@ data class PresetFeedUiState(
 data class SubscriptionUiState(
     val subscriptions: List<Subscription> = emptyList(),
     val filteredSubscriptions: List<Subscription> = emptyList(),
+    val activeSubscriptions: List<Subscription> = emptyList(),
+    val pausedSubscriptions: List<Subscription> = emptyList(),
     val baseCurrency: String = "CNY",
     val selectedCategory: String = "全部",
+    val searchQuery: String = "",
     val sortOption: SortOption = SortOption.NEXT_DATE,
+    val summaryPeriod: SummaryPeriod = SummaryPeriod.YEARLY,
     val totalAnnualAmountInBase: Double = 0.0,
     val monthlyAverageAmountInBase: Double = 0.0,
     val activeCount: Int = 0,
@@ -99,6 +140,8 @@ class SubscriptionViewModel internal constructor(
         private const val PREFS_NAME = "subtrack_prefs"
         private const val KEY_BASE_CURRENCY = "base_currency"
         private const val KEY_HAS_SEEDED = "has_seeded_initial_data"
+        private const val KEY_THEME_MODE = "theme_mode"
+        private const val KEY_SUMMARY_PERIOD = "summary_period"
     }
 
     private val prefs = application.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -106,9 +149,21 @@ class SubscriptionViewModel internal constructor(
         prefs.getString(KEY_BASE_CURRENCY, "CNY") ?: "CNY"
     )
     private val _appLanguage = MutableStateFlow(
-        LocalizationManager.getSavedLanguage(application)
+        LocalizationManager.syncLanguageWithSystem(application)
     )
     val appLanguage: StateFlow<AppLanguage> = _appLanguage.asStateFlow()
+
+    private val _themeMode = MutableStateFlow(
+        ThemeMode.fromCode(prefs.getString(KEY_THEME_MODE, ThemeMode.SYSTEM.code))
+    )
+    val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
+
+    private val _summaryPeriod = MutableStateFlow(
+        SummaryPeriod.fromCode(prefs.getString(KEY_SUMMARY_PERIOD, SummaryPeriod.YEARLY.code))
+    )
+
+    private val _pendingLanguageSnackbar = MutableStateFlow<AppLanguage?>(null)
+    val pendingLanguageSnackbar: StateFlow<AppLanguage?> = _pendingLanguageSnackbar.asStateFlow()
 
     private var hasLocalCustomFeedsMutation = false
     private var hasLocalSubscribedIdsMutation = false
@@ -140,9 +195,20 @@ class SubscriptionViewModel internal constructor(
     )
 
     private val _selectedCategory = MutableStateFlow("全部")
+    private val _searchQuery = MutableStateFlow("")
     private val _sortOption = MutableStateFlow(SortOption.NEXT_DATE)
     private val _dialogState = MutableStateFlow(DialogState())
     val dialogState: StateFlow<DialogState> = _dialogState.asStateFlow()
+
+    private val filterSortFlow = combine(
+        _baseCurrency,
+        _selectedCategory,
+        _sortOption,
+        _searchQuery,
+        _summaryPeriod
+    ) { baseCurr, category, sortOpt, query, period ->
+        FilterSortState(baseCurr, category, sortOpt, query, period)
+    }
 
     init {
         loadSavedPresetFeeds()
@@ -255,15 +321,16 @@ class SubscriptionViewModel internal constructor(
 
     val uiState: StateFlow<SubscriptionUiState> = combine(
         repository.allSubscriptions,
-        _baseCurrency,
-        _selectedCategory,
-        _sortOption
-    ) { subs: List<Subscription>, baseCurr: String, category: String, sortOpt: SortOption ->
+        filterSortFlow
+    ) { subs: List<Subscription>, fs: FilterSortState ->
+        val baseCurr = fs.baseCurrency
+        val category = fs.selectedCategory
+        val sortOpt = fs.sortOption
+        val query = fs.searchQuery
         val activeSubs = subs.filter { it.isActive }
 
         var totalAnnual = 0.0
         val categoryTotals = mutableMapOf<String, Double>()
-        val categoryDominantSub = mutableMapOf<String, Pair<Double, String>>()
         val activeAnnualCostsInBase = IdentityHashMap<Subscription, Double>(activeSubs.size)
 
         activeSubs.forEach { sub ->
@@ -272,22 +339,17 @@ class SubscriptionViewModel internal constructor(
             activeAnnualCostsInBase[sub] = subAnnualInBase
             totalAnnual += subAnnualInBase
             categoryTotals[sub.category] = (categoryTotals[sub.category] ?: 0.0) + subAnnualInBase
-            val existingDominant = categoryDominantSub[sub.category]
-            if (existingDominant == null || subAnnualInBase > existingDominant.first) {
-                categoryDominantSub[sub.category] = subAnnualInBase to sub.colorHex
-            }
         }
 
         val monthlyAvg = if (totalAnnual > 0) totalAnnual / 12.0 else 0.0
 
         val breakdowns = categoryTotals.map { (cat, amount) ->
             val pct = if (totalAnnual > 0) (amount / totalAnnual).toFloat() else 0f
-            val colorHex = categoryDominantSub[cat]?.second ?: "#6366F1"
             CategorySpend(
                 category = cat,
                 annualAmount = amount,
                 percentage = pct,
-                colorHex = colorHex
+                colorHex = CategoryColorPalette.colorHexFor(cat)
             )
         }.sortedByDescending { it.annualAmount }
 
@@ -311,6 +373,15 @@ class SubscriptionViewModel internal constructor(
             subs.filter { it.category == category }
         }
 
+        val trimmedQuery = query.trim()
+        if (trimmedQuery.isNotEmpty()) {
+            filtered = filtered.filter { sub ->
+                sub.name.contains(trimmedQuery, ignoreCase = true) ||
+                    sub.category.contains(trimmedQuery, ignoreCase = true) ||
+                    sub.notes.contains(trimmedQuery, ignoreCase = true)
+            }
+        }
+
         filtered = when (sortOpt) {
             SortOption.NEXT_DATE -> filtered.sortedWith(
                 compareByDescending<Subscription> { it.isActive }.thenBy { it.nextBillingDate }
@@ -331,12 +402,18 @@ class SubscriptionViewModel internal constructor(
             )
         }
 
+        val (filteredActive, filteredPaused) = filtered.partition { it.isActive }
+
         SubscriptionUiState(
             subscriptions = subs,
             filteredSubscriptions = filtered,
+            activeSubscriptions = filteredActive,
+            pausedSubscriptions = filteredPaused,
             baseCurrency = baseCurr,
             selectedCategory = category,
+            searchQuery = query,
             sortOption = sortOpt,
+            summaryPeriod = fs.summaryPeriod,
             totalAnnualAmountInBase = totalAnnual,
             monthlyAverageAmountInBase = monthlyAvg,
             activeCount = activeSubs.size,
@@ -350,26 +427,59 @@ class SubscriptionViewModel internal constructor(
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
-            initialValue = SubscriptionUiState()
+            initialValue = SubscriptionUiState(
+                baseCurrency = _baseCurrency.value,
+                summaryPeriod = _summaryPeriod.value
+            )
         )
 
     fun setAppLanguage(language: AppLanguage) {
         _appLanguage.value = language
+        _pendingLanguageSnackbar.value = language
         LocalizationManager.saveLanguage(getApplication(), language)
         NotificationHelper.createNotificationChannel(getApplication(), language)
+        LocalizationManager.applyApplicationLocale(language)
+    }
+
+    fun consumePendingLanguageSnackbar() {
+        _pendingLanguageSnackbar.value = null
+    }
+
+    fun setThemeMode(mode: ThemeMode) {
+        _themeMode.value = mode
+        prefs.edit().putString(KEY_THEME_MODE, mode.code).apply()
+    }
+
+    fun setSummaryPeriod(period: SummaryPeriod) {
+        _summaryPeriod.value = period
+        prefs.edit().putString(KEY_SUMMARY_PERIOD, period.code).apply()
+    }
+
+    fun setSearchQuery(query: String) {
+        _searchQuery.value = query
+    }
+
+    fun openDetailSheet(subscription: Subscription) {
+        _dialogState.value = _dialogState.value.copy(detailSubscription = subscription)
+    }
+
+    fun closeDetailSheet() {
+        _dialogState.value = _dialogState.value.copy(detailSubscription = null)
     }
 
     fun openAddSheet() {
         _dialogState.value = _dialogState.value.copy(
             isAddEditSheetOpen = true,
-            editingSubscription = null
+            editingSubscription = null,
+            detailSubscription = null
         )
     }
 
     fun openEditSheet(subscription: Subscription) {
         _dialogState.value = _dialogState.value.copy(
             isAddEditSheetOpen = true,
-            editingSubscription = subscription
+            editingSubscription = subscription,
+            detailSubscription = null
         )
     }
 
@@ -390,7 +500,10 @@ class SubscriptionViewModel internal constructor(
 
     fun openPresetFeedsSheet() {
         _urlFeedError.value = null
-        _dialogState.value = _dialogState.value.copy(isPresetFeedsSheetOpen = true)
+        _dialogState.value = _dialogState.value.copy(
+            isAddEditSheetOpen = false,
+            isPresetFeedsSheetOpen = true
+        )
     }
 
     fun closePresetFeedsSheet() {
@@ -568,6 +681,9 @@ class SubscriptionViewModel internal constructor(
             NotificationHelper.cancelReminder(getApplication(), subscription.id)
             if (_dialogState.value.editingSubscription?.id == subscription.id) {
                 closeSheet()
+            }
+            if (_dialogState.value.detailSubscription?.id == subscription.id) {
+                closeDetailSheet()
             }
         }
     }

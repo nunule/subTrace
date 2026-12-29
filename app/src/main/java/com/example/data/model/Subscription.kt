@@ -87,10 +87,11 @@ data class Subscription(
     }
 
     /**
-     * 短日期格式，例如 "10月20日"
+     * 短日期格式，例如 "10月20日" 或 "Oct 20"
      */
-    fun shortBillingDate(): String {
-        val sdf = SimpleDateFormat("MM月dd日", Locale.CHINA)
+    fun shortBillingDate(locale: Locale = Locale.CHINA): String {
+        val pattern = if (locale.language.equals("zh", ignoreCase = true)) "MM月dd日" else "MMM dd"
+        val sdf = SimpleDateFormat(pattern, locale)
         return sdf.format(Date(nextBillingDate))
     }
 
