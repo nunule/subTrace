@@ -363,7 +363,10 @@ fun PresetFeedsContent(
             }
         }
 
-        items(items = feeds, key = { it.id }) { feed ->
+        items(
+            items = feeds,
+            key = { it.id }
+        ) { feed ->
             val isSubscribed = subscribedIds.contains(feed.id)
             val isNew = newlySubscribedIds.contains(feed.id)
             FeedSubscriptionCard(
@@ -645,7 +648,12 @@ private fun CustomPresetForm(
                 .testTag("custom_preset_amount_input")
         )
 
-        FormSectionLabel(text = strings.getString(R.string.sheet_currency_label))
+        SectionHeading(
+            text = strings.getString(R.string.sheet_currency_label),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -663,7 +671,12 @@ private fun CustomPresetForm(
             }
         }
 
-        FormSectionLabel(text = strings.getString(R.string.sheet_cycle_label))
+        SectionHeading(
+            text = strings.getString(R.string.sheet_cycle_label),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
         FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
@@ -681,7 +694,12 @@ private fun CustomPresetForm(
             }
         }
 
-        FormSectionLabel(text = strings.getString(R.string.sheet_category_label))
+        SectionHeading(
+            text = strings.getString(R.string.sheet_category_label),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
         FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
@@ -703,28 +721,36 @@ private fun CustomPresetForm(
             }
         }
 
-        FormSectionLabel(text = strings.getString(R.string.sheet_icon_label))
+        SectionHeading(
+            text = strings.getString(R.string.sheet_icon_label),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
         FlowRow(
             modifier = Modifier.selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             PresetCatalog.iconKeyList.take(8).forEach { (key, _) ->
-                SelectableIconTile(
+                AccessibleIconTile(
                     icon = IconProvider.getIcon(key),
-                    contentDescription = strings.iconLabel(key),
+                    label = strings.iconLabel(key),
                     selected = iconKey == key,
                     onClick = { iconKey = key },
-                    visualSize = 36.dp,
+                    tileSize = 36.dp,
                     iconSize = 18.dp,
-                    unselectedContainerColor = MaterialTheme.colorScheme.surface,
-                    showBorder = false,
                     modifier = Modifier.testTag("custom_preset_icon_$key")
                 )
             }
         }
 
-        FormSectionLabel(text = strings.getString(R.string.sheet_color_label))
+        SectionHeading(
+            text = strings.getString(R.string.sheet_color_label),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -739,14 +765,12 @@ private fun CustomPresetForm(
                     runCatching { Color(android.graphics.Color.parseColor(hex)) }
                         .getOrDefault(primaryColor)
                 }
-                SelectableColorSwatch(
+                AccessibleColorSwatch(
                     color = parsed,
-                    contentDescription = strings.colorName(hex),
+                    colorName = strings.colorName(hex),
                     selected = colorHex.equals(hex, ignoreCase = true),
                     onClick = { colorHex = hex },
-                    visualSize = 28.dp,
-                    selectedBorderWidth = 2.5.dp,
-                    showCheckIcon = false,
+                    swatchSize = 28.dp,
                     modifier = Modifier.testTag("custom_preset_color_$hex")
                 )
             }

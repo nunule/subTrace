@@ -620,13 +620,11 @@ fun AddEditSubscriptionSheet(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     PresetCatalog.iconKeyList.forEach { (key, _) ->
-                        SelectableIconTile(
+                        AccessibleIconTile(
                             icon = IconProvider.getIcon(key),
-                            contentDescription = strings.iconLabel(key),
+                            label = strings.iconLabel(key),
                             selected = iconKey == key,
                             onClick = { iconKey = key },
-                            visualSize = 40.dp,
-                            iconSize = 20.dp,
                             modifier = Modifier.testTag("sheet_icon_$key")
                         )
                     }
@@ -649,14 +647,11 @@ fun AddEditSubscriptionSheet(
                             runCatching { Color(android.graphics.Color.parseColor(hex)) }
                                 .getOrDefault(primaryColor)
                         }
-                        SelectableColorSwatch(
+                        AccessibleColorSwatch(
                             color = color,
-                            contentDescription = strings.colorName(hex),
+                            colorName = strings.colorName(hex),
                             selected = isSelected,
                             onClick = { colorHex = hex },
-                            visualSize = 32.dp,
-                            selectedBorderWidth = 3.dp,
-                            showCheckIcon = true,
                             modifier = Modifier.testTag("sheet_color_$hex")
                         )
                     }
@@ -989,17 +984,17 @@ private fun QuickPresetsSection(
                 val presetLabel = strings.presetDisplayName(preset.name)
                 Surface(
                     onClick = { onSelectPreset(preset, presetLabel) },
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .minimumInteractiveComponentSize()
-                        .testTag("quick_fill_preset_${feed.id}_$index"),
                     shape = MaterialTheme.shapes.small,
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     border = BorderStroke(
                         1.dp,
                         if (isNewFeed) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.outline
-                    )
+                    ),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .minimumInteractiveComponentSize()
+                        .testTag("quick_fill_preset_${feed.id}_$index")
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),

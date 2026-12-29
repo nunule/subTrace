@@ -28,8 +28,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-internal val DECIMAL_AMOUNT_REGEX = Regex("^\\d*\\.?\\d{0,2}$")
-
 @Composable
 fun FormSectionLabel(
     text: String,
