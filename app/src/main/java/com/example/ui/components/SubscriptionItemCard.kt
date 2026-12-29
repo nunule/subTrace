@@ -103,7 +103,9 @@ fun SubscriptionItemCard(
     val greenColor = if (isDark) SignalGreenDark else SignalGreenLight
     val cardShape = RoundedCornerShape(20.dp)
 
-    val daysLeft = subscription.daysUntilBilling()
+    val daysLeft = remember(subscription.nextBillingDate) {
+        subscription.daysUntilBilling()
+    }
     val convertedAmount = CurrencyManager.convert(
         subscription.amount,
         subscription.currency,

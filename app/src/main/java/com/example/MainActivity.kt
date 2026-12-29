@@ -82,6 +82,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -147,7 +148,6 @@ private fun SubscriptionAppContent(
 ) {
     val strings = appStrings()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val presetFeedState by viewModel.presetFeedState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
@@ -243,8 +243,6 @@ private fun SubscriptionAppContent(
     var sortMenuExpanded by remember { mutableStateOf(false) }
     var langMenuExpanded by remember { mutableStateOf(false) }
     var moreMenuExpanded by remember { mutableStateOf(false) }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val feedsSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -405,7 +403,7 @@ private fun SubscriptionAppContent(
                     totalAnnualAmount = uiState.totalAnnualAmountInBase,
                     monthlyAverageAmount = uiState.monthlyAverageAmountInBase,
                     baseCurrencyCode = uiState.baseCurrency,
-                    activeCount = uiState.subscriptions.count { it.isActive },
+                    activeCount = uiState.activeCount,
                     upcomingCount7Days = uiState.upcomingCount7Days,
                     overdueCount = uiState.overdueCount,
                     categoryBreakdowns = uiState.categoryBreakdowns,
@@ -708,10 +706,35 @@ private fun SubscriptionAppContent(
         }
     }
 
-    if (uiState.isAddEditSheetOpen) {
+    SubscriptionSheetsAndDialogs(
+        viewModel = viewModel,
+        baseCurrency = uiState.baseCurrency,
+        safeTopInset = safeTopInset,
+        snackbarHostState = snackbarHostState,
+        onDeleteWithUndo = ::deleteWithUndo
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SubscriptionSheetsAndDialogs(
+    viewModel: SubscriptionViewModel,
+    baseCurrency: String,
+    safeTopInset: Dp,
+    snackbarHostState: SnackbarHostState,
+    onDeleteWithUndo: (Subscription) -> Unit
+) {
+    val strings = appStrings()
+    val dialogState by viewModel.dialogState.collectAsStateWithLifecycle()
+    val presetFeedState by viewModel.presetFeedState.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val feedsSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    if (dialogState.isAddEditSheetOpen) {
         AddEditSubscriptionSheet(
             sheetState = sheetState,
-            initialSubscription = uiState.editingSubscription,
+            initialSubscription = dialogState.editingSubscription,
             subscribedFeeds = presetFeedState.subscribedFeeds,
             totalFeedCount = presetFeedState.allFeeds.size,
             newlySubscribedFeedIds = presetFeedState.newlySubscribedIds,
@@ -719,7 +742,7 @@ private fun SubscriptionAppContent(
             topSafeInset = safeTopInset,
             onDismiss = { viewModel.closeSheet() },
             onSave = { sub ->
-                val wasEditing = uiState.editingSubscription != null
+                val wasEditing = dialogState.editingSubscription != null
                 val displayName = strings.presetDisplayName(sub.name)
                 viewModel.saveSubscription(sub)
                 val msg = when {
@@ -732,11 +755,11 @@ private fun SubscriptionAppContent(
                     snackbarHostState.showSnackbar(msg)
                 }
             },
-            onDelete = { sub -> deleteWithUndo(sub) }
+            onDelete = { sub -> onDeleteWithUndo(sub) }
         )
     }
 
-    if (uiState.isPresetFeedsSheetOpen) {
+    if (dialogState.isPresetFeedsSheetOpen) {
         PresetFeedSubscriptionSheet(
             sheetState = feedsSheetState,
             feeds = presetFeedState.allFeeds,
@@ -827,9 +850,9 @@ private fun SubscriptionAppContent(
         )
     }
 
-    if (uiState.isCurrencyDialogOpen) {
+    if (dialogState.isCurrencyDialogOpen) {
         CurrencyDialog(
-            currentBaseCurrency = uiState.baseCurrency,
+            currentBaseCurrency = baseCurrency,
             onSelectCurrency = { selected ->
                 viewModel.setBaseCurrency(selected)
                 scope.launch {
