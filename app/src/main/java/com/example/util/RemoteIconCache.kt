@@ -18,6 +18,7 @@ import java.util.concurrent.TimeUnit
 object RemoteIconCache {
     private const val DISK_CACHE_DIR = "remote_icons"
     private const val MAX_DISK_CACHE_BYTES = 24L * 1024L * 1024L
+    internal const val MAX_ICON_RESPONSE_BYTES = 2L * 1024L * 1024L
 
     @Volatile
     private var imageLoader: ImageLoader? = null
@@ -30,12 +31,20 @@ object RemoteIconCache {
         }
     }
 
-    private fun buildImageLoader(appContext: Context): ImageLoader {
-        val okHttpClient = OkHttpClient.Builder()
+    internal fun createOkHttpClient(): OkHttpClient {
+        return OkHttpClient.Builder()
             .connectTimeout(8, TimeUnit.SECONDS)
             .readTimeout(10, TimeUnit.SECONDS)
+            .dns(PublicOnlyDns())
             .followRedirects(true)
+            .followSslRedirects(false)
+            .addNetworkInterceptor(ValidatedRedirectInterceptor())
+            .addInterceptor(MaxResponseSizeInterceptor(MAX_ICON_RESPONSE_BYTES))
             .build()
+    }
+
+    private fun buildImageLoader(appContext: Context): ImageLoader {
+        val okHttpClient = createOkHttpClient()
 
         return ImageLoader.Builder(appContext)
             .okHttpClient(okHttpClient)

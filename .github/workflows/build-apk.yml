@@ -1,0 +1,220 @@
+# Build, test, and package Android APKs for SubTrace.
+#
+# Works out of the box with zero secrets configured (produces a Debug APK and an
+# unsigned Release APK). To produce a signed Release APK, configure the following
+# optional repository Secrets in GitHub (Settings -> Secrets and variables -> Actions):
+#   - KEYSTORE_BASE64   : Base64-encoded JKS/PKCS12 upload keystore file
+#   - KEYSTORE_PASSWORD : Password for the keystore
+#   - KEY_ALIAS         : Alias of the signing key inside the keystore
+#   - KEY_PASSWORD      : Password for the signing key
+#
+# Pushing a version tag matching `v*` (e.g. `v1.0.0`) automatically publishes a
+# GitHub Release with auto-generated release notes and attached APK files.
+
+name: Build Android APK
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      build_variant:
+        description: "APK build variant to assemble"
+        required: true
+        default: "all"
+        type: choice
+        options:
+          - all
+          - debug
+          - release
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  build:
+    name: Test & Build APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BUILD_VARIANT: ${{ inputs.build_variant || 'all' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run unit tests
+        run: ./gradlew testDebugUnitTest --stacktrace
+
+      - name: Upload unit test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-report
+          path: app/build/reports/tests/testDebugUnitTest
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Build Debug APK
+        if: env.BUILD_VARIANT == 'all' || env.BUILD_VARIANT == 'debug'
+        run: ./gradlew assembleDebug --stacktrace
+
+      - name: Upload Debug APK
+        if: env.BUILD_VARIANT == 'all' || env.BUILD_VARIANT == 'debug'
+        uses: actions/upload-artifact@v4
+        with:
+          name: subtrace-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Prepare Release signing keystore
+        id: signing
+        if: env.BUILD_VARIANT == 'all' || env.BUILD_VARIANT == 'release'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            KEYSTORE_FILE="${RUNNER_TEMP}/release-keystore.jks"
+            printf '%s' "$KEYSTORE_BASE64" | tr -d '\n\r ' | base64 --decode > "$KEYSTORE_FILE"
+            chmod 600 "$KEYSTORE_FILE"
+            echo "KEYSTORE_PATH=${KEYSTORE_FILE}" >> "$GITHUB_ENV"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "Release signing keystore decoded; will build a signed Release APK."
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            if [ -n "$KEYSTORE_BASE64" ] || [ -n "$KEYSTORE_PASSWORD" ] || [ -n "$KEY_ALIAS" ] || [ -n "$KEY_PASSWORD" ]; then
+              echo "::warning::Only a subset of release signing secrets is configured (requires KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD). Building an unsigned Release APK."
+            else
+              echo "No release signing secrets configured; building an unsigned Release APK."
+            fi
+          fi
+
+      - name: Build Release APK
+        if: env.BUILD_VARIANT == 'all' || env.BUILD_VARIANT == 'release'
+        env:
+          STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew assembleRelease --stacktrace
+
+      - name: Clean up temporary signing keystore
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/release-keystore.jks"
+
+      - name: Upload Release APK
+        if: env.BUILD_VARIANT == 'all' || env.BUILD_VARIANT == 'release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: subtrace-release-apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Write build summary
+        if: always()
+        env:
+          RELEASE_SIGNED: ${{ steps.signing.outputs.signed }}
+        run: |
+          {
+            echo "## Android APK Build Summary"
+            echo ""
+            echo "- **Ref:** \`${GITHUB_REF_NAME}\`"
+            echo "- **Commit:** \`${GITHUB_SHA::7}\`"
+            echo "- **Variant:** \`${BUILD_VARIANT}\`"
+            echo ""
+            echo "| Variant | File | Size | Signing |"
+            echo "| --- | --- | --- | --- |"
+
+            FOUND_APK=false
+            shopt -s nullglob
+
+            for apk in app/build/outputs/apk/debug/*.apk; do
+              FOUND_APK=true
+              SIZE=$(du -h "$apk" | cut -f1)
+              echo "| Debug | \`$(basename "$apk")\` | ${SIZE} | Debug keystore |"
+            done
+
+            for apk in app/build/outputs/apk/release/*.apk; do
+              FOUND_APK=true
+              SIZE=$(du -h "$apk" | cut -f1)
+              if [ "$RELEASE_SIGNED" = "true" ]; then
+                SIGN_STATUS="Signed"
+              else
+                SIGN_STATUS="Unsigned"
+              fi
+              echo "| Release | \`$(basename "$apk")\` | ${SIZE} | ${SIGN_STATUS} |"
+            done
+
+            if [ "$FOUND_APK" = "false" ]; then
+              echo "| - | _No APK files generated_ | - | - |"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download APK artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+          pattern: subtrace-*-apk
+          merge-multiple: true
+
+      - name: Prepare release assets
+        run: |
+          mkdir -p release-assets
+          TAG="${GITHUB_REF_NAME}"
+          shopt -s nullglob
+          for apk in release-artifacts/*.apk; do
+            BASE="$(basename "$apk")"
+            cp "$apk" "release-assets/subtrace-${TAG}-${BASE}"
+          done
+          ls -lh release-assets
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/*.apk --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" release-assets/*.apk \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "SubTrace ${TAG}" \
+              --generate-notes
+          fi

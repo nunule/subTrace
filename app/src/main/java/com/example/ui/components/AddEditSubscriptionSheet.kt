@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
@@ -23,6 +24,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -87,6 +90,7 @@ import com.example.data.model.CurrencyManager
 import com.example.data.model.PresetCatalog
 import com.example.data.model.PresetFeed
 import com.example.data.model.PresetFeedCatalog
+import com.example.data.model.PresetService
 import com.example.data.model.Subscription
 import com.example.util.appStrings
 import java.util.Calendar
@@ -294,251 +298,29 @@ fun AddEditSubscriptionSheet(
                     .padding(top = 6.dp, bottom = 16.dp)
             ) {
                 if (!isEditing) {
-                    var selectedFeedId by remember(subscribedFeeds) {
-                        mutableStateOf<String?>(null)
-                    }
-                    val activeFeedFilter = selectedFeedId?.takeIf { id ->
-                        subscribedFeeds.any { it.id == id }
-                    }
-                    val visiblePresets = remember(subscribedFeeds, activeFeedFilter) {
-                        val sourceFeeds = if (activeFeedFilter == null) subscribedFeeds
-                        else subscribedFeeds.filter { it.id == activeFeedFilter }
-                        sourceFeeds.flatMap { feed ->
-                            val isNewFeed = newlySubscribedFeedIds.contains(feed.id)
-                            feed.items.map { item -> Triple(item, feed, isNewFeed) }
+                    val onSelectPreset = remember {
+                        { preset: PresetService, presetLabel: String ->
+                            name = presetLabel
+                            nameError = null
+                            category = preset.category
+                            iconKey = preset.iconKey
+                            amountText = String.format(Locale.US, "%.2f", preset.defaultAmount)
+                            amountError = null
+                            currency = preset.defaultCurrency
+                            billingCycle = preset.defaultCycle.name
+                            colorHex = preset.colorHex
+                            iconUrlText = preset.iconUrl.orEmpty()
+                            iconUrlError = null
                         }
                     }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        SectionHeading(
-                            text = strings.getString(R.string.sheet_presets_label),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Surface(
-                            onClick = onManageFeedsClick,
-                            shape = MaterialTheme.shapes.small,
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .testTag("manage_feeds_button")
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.RssFeed,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = strings.getString(
-                                        R.string.feeds_manage_button,
-                                        subscribedFeeds.size,
-                                        totalFeedCount
-                                    ),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            }
-                        }
-                    }
-
-                    if (subscribedFeeds.isEmpty()) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Card(
-                            shape = MaterialTheme.shapes.medium,
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                            ),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = strings.getString(R.string.feeds_empty_subscribed),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                TextButton(
-                                    onClick = onManageFeedsClick,
-                                    modifier = Modifier.testTag("empty_go_subscribe_button")
-                                ) {
-                                    Text(
-                                        text = strings.getString(R.string.feeds_go_subscribe),
-                                        style = MaterialTheme.typography.labelLarge
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        if (subscribedFeeds.size > 1) {
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState())
-                                    .selectableGroup(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                FilterChip(
-                                    selected = activeFeedFilter == null,
-                                    onClick = { selectedFeedId = null },
-                                    label = {
-                                        Text(
-                                            text = strings.getString(R.string.feeds_filter_all),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            maxLines = if (largeFont) 2 else 1
-                                        )
-                                    },
-                                    shape = MaterialTheme.shapes.small,
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                    )
-                                )
-                                val primaryColor = MaterialTheme.colorScheme.primary
-                                subscribedFeeds.forEach { feed ->
-                                    val feedDotColor = remember(feed.accentColorHex, primaryColor) {
-                                        runCatching {
-                                            Color(android.graphics.Color.parseColor(feed.accentColorHex))
-                                        }.getOrDefault(primaryColor)
-                                    }
-                                    FilterChip(
-                                        selected = activeFeedFilter == feed.id,
-                                        onClick = { selectedFeedId = feed.id },
-                                        leadingIcon = {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(7.dp)
-                                                    .clip(CircleShape)
-                                                    .background(feedDotColor)
-                                            )
-                                        },
-                                        label = {
-                                            Text(
-                                                text = strings.feedTitle(feed),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                maxLines = if (largeFont) 2 else 1
-                                            )
-                                        },
-                                        shape = MaterialTheme.shapes.small,
-                                        colors = FilterChipDefaults.filterChipColors(
-                                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                        )
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            val primaryColor = MaterialTheme.colorScheme.primary
-                            visiblePresets.forEach { (preset, _, isNewFeed) ->
-                                val presetColor = remember(preset.colorHex, primaryColor) {
-                                    runCatching {
-                                        Color(android.graphics.Color.parseColor(preset.colorHex))
-                                    }.getOrDefault(primaryColor)
-                                }
-                                val presetLabel = strings.presetDisplayName(preset.name)
-                                Surface(
-                                    onClick = {
-                                        name = presetLabel
-                                        nameError = null
-                                        category = preset.category
-                                        iconKey = preset.iconKey
-                                        amountText = String.format(Locale.US, "%.2f", preset.defaultAmount)
-                                        amountError = null
-                                        currency = preset.defaultCurrency
-                                        billingCycle = preset.defaultCycle.name
-                                        colorHex = preset.colorHex
-                                        iconUrlText = preset.iconUrl.orEmpty()
-                                        iconUrlError = null
-                                    },
-                                    shape = MaterialTheme.shapes.small,
-                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (isNewFeed) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.outline
-                                    ),
-                                    modifier = Modifier.minimumInteractiveComponentSize()
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        SubscriptionIcon(
-                                            iconKey = preset.iconKey,
-                                            iconUrl = preset.iconUrl,
-                                            contentDescription = null,
-                                            tint = presetColor,
-                                            modifier = Modifier.size(if (preset.iconUrl.isNullOrBlank()) 16.dp else 20.dp),
-                                            shape = MaterialTheme.shapes.extraSmall
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Column {
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Text(
-                                                    text = presetLabel,
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    fontWeight = FontWeight.Medium,
-                                                    color = MaterialTheme.colorScheme.onSurface,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                                if (isNewFeed) {
-                                                    Spacer(modifier = Modifier.width(4.dp))
-                                                    Surface(
-                                                        shape = MaterialTheme.shapes.extraSmall,
-                                                        color = MaterialTheme.colorScheme.primary
-                                                    ) {
-                                                        Text(
-                                                            text = strings.getString(R.string.feeds_badge_new),
-                                                            style = MaterialTheme.typography.labelSmall,
-                                                            color = MaterialTheme.colorScheme.onPrimary,
-                                                            fontWeight = FontWeight.Bold,
-                                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                            Text(
-                                                text = strings.categoryLabel(preset.category),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    QuickPresetsSection(
+                        subscribedFeeds = subscribedFeeds,
+                        totalFeedCount = totalFeedCount,
+                        newlySubscribedFeedIds = newlySubscribedFeedIds,
+                        largeFont = largeFont,
+                        onManageFeedsClick = onManageFeedsClick,
+                        onSelectPreset = onSelectPreset
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))
@@ -574,7 +356,7 @@ fun AddEditSubscriptionSheet(
                 OutlinedTextField(
                     value = amountText,
                     onValueChange = { input ->
-                        if (input.isEmpty() || input.matches(Regex("^\\d*\\.?\\d{0,2}\$"))) {
+                        if (input.isEmpty() || DECIMAL_AMOUNT_REGEX.matches(input)) {
                             amountText = input
                             if (amountError != null) amountError = null
                         }
@@ -842,7 +624,8 @@ fun AddEditSubscriptionSheet(
                             icon = IconProvider.getIcon(key),
                             label = strings.iconLabel(key),
                             selected = iconKey == key,
-                            onClick = { iconKey = key }
+                            onClick = { iconKey = key },
+                            modifier = Modifier.testTag("sheet_icon_$key")
                         )
                     }
                 }
@@ -868,7 +651,8 @@ fun AddEditSubscriptionSheet(
                             color = color,
                             colorName = strings.colorName(hex),
                             selected = isSelected,
-                            onClick = { colorHex = hex }
+                            onClick = { colorHex = hex },
+                            modifier = Modifier.testTag("sheet_color_$hex")
                         )
                     }
                 }
@@ -1011,6 +795,257 @@ fun AddEditSubscriptionSheet(
             }
         ) {
             DatePicker(state = datePickerState)
+        }
+    }
+}
+
+@Composable
+private fun QuickPresetsSection(
+    subscribedFeeds: List<PresetFeed>,
+    totalFeedCount: Int,
+    newlySubscribedFeedIds: Set<String>,
+    largeFont: Boolean,
+    onManageFeedsClick: () -> Unit,
+    onSelectPreset: (PresetService, String) -> Unit
+) {
+    val strings = appStrings()
+    var selectedFeedId by remember(subscribedFeeds) {
+        mutableStateOf<String?>(null)
+    }
+    val activeFeedFilter = selectedFeedId?.takeIf { id ->
+        subscribedFeeds.any { it.id == id }
+    }
+    val visiblePresets = remember(subscribedFeeds, activeFeedFilter, newlySubscribedFeedIds) {
+        val sourceFeeds = if (activeFeedFilter == null) subscribedFeeds
+        else subscribedFeeds.filter { it.id == activeFeedFilter }
+        sourceFeeds.flatMap { feed ->
+            val isNewFeed = newlySubscribedFeedIds.contains(feed.id)
+            feed.items.map { item -> Triple(item, feed, isNewFeed) }
+        }
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        SectionHeading(
+            text = strings.getString(R.string.sheet_presets_label),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
+        )
+        Surface(
+            onClick = onManageFeedsClick,
+            shape = MaterialTheme.shapes.small,
+            color = MaterialTheme.colorScheme.primaryContainer,
+            modifier = Modifier
+                .minimumInteractiveComponentSize()
+                .testTag("manage_feeds_button")
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Default.RssFeed,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = strings.getString(
+                        R.string.feeds_manage_button,
+                        subscribedFeeds.size,
+                        totalFeedCount
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
+        }
+    }
+
+    if (subscribedFeeds.isEmpty()) {
+        Spacer(modifier = Modifier.height(8.dp))
+        Card(
+            shape = MaterialTheme.shapes.medium,
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            ),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = strings.getString(R.string.feeds_empty_subscribed),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                TextButton(
+                    onClick = onManageFeedsClick,
+                    modifier = Modifier.testTag("empty_go_subscribe_button")
+                ) {
+                    Text(
+                        text = strings.getString(R.string.feeds_go_subscribe),
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+            }
+        }
+    } else {
+        if (subscribedFeeds.size > 1) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                FilterChip(
+                    selected = activeFeedFilter == null,
+                    onClick = { selectedFeedId = null },
+                    label = {
+                        Text(
+                            text = strings.getString(R.string.feeds_filter_all),
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = if (largeFont) 2 else 1
+                        )
+                    },
+                    shape = MaterialTheme.shapes.small,
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                )
+                val primaryColor = MaterialTheme.colorScheme.primary
+                subscribedFeeds.forEach { feed ->
+                    val feedDotColor = remember(feed.accentColorHex, primaryColor) {
+                        runCatching {
+                            Color(android.graphics.Color.parseColor(feed.accentColorHex))
+                        }.getOrDefault(primaryColor)
+                    }
+                    FilterChip(
+                        selected = activeFeedFilter == feed.id,
+                        onClick = { selectedFeedId = feed.id },
+                        leadingIcon = {
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(feedDotColor)
+                            )
+                        },
+                        label = {
+                            Text(
+                                text = strings.feedTitle(feed),
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = if (largeFont) 2 else 1
+                            )
+                        },
+                        shape = MaterialTheme.shapes.small,
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
+        val primaryColor = MaterialTheme.colorScheme.primary
+        LazyRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("quick_presets_lazy_row"),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            itemsIndexed(
+                items = visiblePresets,
+                key = { index, (preset, feed, _) -> "${feed.id}_${preset.name}_$index" }
+            ) { index, (preset, feed, isNewFeed) ->
+                val presetColor = remember(preset.colorHex, primaryColor) {
+                    runCatching {
+                        Color(android.graphics.Color.parseColor(preset.colorHex))
+                    }.getOrDefault(primaryColor)
+                }
+                val presetLabel = strings.presetDisplayName(preset.name)
+                Surface(
+                    onClick = { onSelectPreset(preset, presetLabel) },
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(
+                        1.dp,
+                        if (isNewFeed) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.outline
+                    ),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .minimumInteractiveComponentSize()
+                        .testTag("quick_fill_preset_${feed.id}_$index")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        SubscriptionIcon(
+                            iconKey = preset.iconKey,
+                            iconUrl = preset.iconUrl,
+                            contentDescription = null,
+                            tint = presetColor,
+                            modifier = Modifier.size(if (preset.iconUrl.isNullOrBlank()) 16.dp else 20.dp),
+                            shape = MaterialTheme.shapes.extraSmall
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Column {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = presetLabel,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (isNewFeed) {
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Surface(
+                                        shape = MaterialTheme.shapes.extraSmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    ) {
+                                        Text(
+                                            text = strings.getString(R.string.feeds_badge_new),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onPrimary,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            Text(
+                                text = strings.categoryLabel(preset.category),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

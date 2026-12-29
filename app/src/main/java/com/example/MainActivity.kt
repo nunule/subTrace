@@ -721,12 +721,55 @@ private fun SubscriptionAppContent(
         baseCurrency = uiState.baseCurrency,
         safeTopInset = safeTopInset,
         snackbarHostState = snackbarHostState,
-        pendingDeleteSubscription = pendingDeleteSubscription,
-        onRequestDelete = { sub -> pendingDeleteSubscription = sub },
-        onClearPendingDelete = { pendingDeleteSubscription = null },
         onNavigateToPresetFeeds = { navController.navigate(Routes.PRESET_FEEDS) },
-        onDeleteWithUndo = ::deleteWithUndo
+        onRequestDelete = { sub -> pendingDeleteSubscription = sub }
     )
+
+    val deleteTarget = pendingDeleteSubscription
+    if (deleteTarget != null) {
+        val targetName = strings.presetDisplayName(deleteTarget.name)
+        AlertDialog(
+            onDismissRequest = { pendingDeleteSubscription = null },
+            title = {
+                SectionHeading(
+                    text = strings.getString(R.string.delete_confirm_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            },
+            text = {
+                Text(
+                    text = strings.getString(R.string.delete_confirm_message, targetName),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        pendingDeleteSubscription = null
+                        deleteWithUndo(deleteTarget)
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    ),
+                    shape = CircleShape,
+                    modifier = Modifier.testTag("confirm_delete_button")
+                ) {
+                    Text(strings.getString(R.string.action_delete))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { pendingDeleteSubscription = null },
+                    modifier = Modifier.testTag("cancel_delete_button")
+                ) {
+                    Text(strings.getString(R.string.action_cancel))
+                }
+            }
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -737,11 +780,8 @@ private fun SubscriptionSheetsAndDialogs(
     baseCurrency: String,
     safeTopInset: Dp,
     snackbarHostState: SnackbarHostState,
-    pendingDeleteSubscription: Subscription?,
-    onRequestDelete: (Subscription) -> Unit,
-    onClearPendingDelete: () -> Unit,
     onNavigateToPresetFeeds: () -> Unit,
-    onDeleteWithUndo: (Subscription) -> Unit
+    onRequestDelete: (Subscription) -> Unit
 ) {
     val strings = appStrings()
     val dialogState by viewModel.dialogState.collectAsStateWithLifecycle()
@@ -836,52 +876,6 @@ private fun SubscriptionSheetsAndDialogs(
                 }
             },
             onDismiss = { viewModel.closeCurrencyDialog() }
-        )
-    }
-
-    val deleteTarget = pendingDeleteSubscription
-    if (deleteTarget != null) {
-        val targetName = strings.presetDisplayName(deleteTarget.name)
-        AlertDialog(
-            onDismissRequest = onClearPendingDelete,
-            title = {
-                SectionHeading(
-                    text = strings.getString(R.string.delete_confirm_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            },
-            text = {
-                Text(
-                    text = strings.getString(R.string.delete_confirm_message, targetName),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onClearPendingDelete()
-                        onDeleteWithUndo(deleteTarget)
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError
-                    ),
-                    shape = CircleShape,
-                    modifier = Modifier.testTag("confirm_delete_button")
-                ) {
-                    Text(strings.getString(R.string.action_delete))
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = onClearPendingDelete,
-                    modifier = Modifier.testTag("cancel_delete_button")
-                ) {
-                    Text(strings.getString(R.string.action_cancel))
-                }
-            }
         )
     }
 }

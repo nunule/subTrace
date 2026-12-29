@@ -7,6 +7,9 @@ import com.example.data.model.PresetCatalog
 import com.example.data.model.PresetFeed
 import com.example.data.model.PresetFeedCatalog
 import com.example.data.model.PresetService
+import com.example.util.PublicOnlyDns
+import com.example.util.PublicUrlValidator
+import com.example.util.ValidatedRedirectInterceptor
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -16,7 +19,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
-import java.net.URI
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
@@ -33,11 +35,14 @@ class PresetFeedStore(
         private const val MAX_FEED_BYTES = 256 * 1024
         private val HEX_COLOR_REGEX = Regex("^#[0-9A-Fa-f]{6}$")
 
-        private val httpClient: OkHttpClient by lazy {
+        internal val httpClient: OkHttpClient by lazy {
             OkHttpClient.Builder()
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(12, TimeUnit.SECONDS)
+                .dns(PublicOnlyDns())
                 .followRedirects(true)
+                .followSslRedirects(false)
+                .addNetworkInterceptor(ValidatedRedirectInterceptor())
                 .build()
         }
 
@@ -104,14 +109,10 @@ class PresetFeedStore(
         }
 
         fun sanitizeIconUrl(raw: String?): String? {
-            val trimmed = raw?.trim().orEmpty()
-            if (trimmed.isEmpty() || trimmed.length > 512) return null
-            val uri = runCatching { URI(trimmed) }.getOrNull() ?: return null
-            return if (uri.scheme.equals("https", ignoreCase = true) && !uri.host.isNullOrBlank()) {
-                trimmed
-            } else {
-                null
-            }
+            return PublicUrlValidator.validatePublicHttpsUrl(
+                rawUrl = raw,
+                maxLength = PublicUrlValidator.MAX_ICON_URL_LENGTH
+            )
         }
 
         private fun sanitizeHexColor(raw: String?): String {
@@ -207,6 +208,43 @@ class PresetFeedStore(
                 }
             }.getOrDefault(emptyList())
         }
+
+        internal suspend fun fetchFeedFromUrlInternal(
+            rawUrl: String,
+            existingId: String? = null,
+            client: OkHttpClient = httpClient,
+            validatePublicUrl: Boolean = true,
+            dispatcher: CoroutineDispatcher = Dispatchers.IO
+        ): Result<PresetFeed> =
+            withContext(dispatcher) {
+                runCatching {
+                    val normalized = if (validatePublicUrl) {
+                        PublicUrlValidator.requirePublicHttpsUrl(rawUrl)
+                    } else {
+                        rawUrl.trim()
+                    }
+
+                    val request = Request.Builder()
+                        .url(normalized)
+                        .header("Accept", "application/json")
+                        .build()
+
+                    client.newCall(request).execute().use { response ->
+                        if (!response.isSuccessful) {
+                            error("HTTP ${response.code}")
+                        }
+                        val body = response.body ?: error("Empty response")
+                        val source = body.source()
+                        if (source.request(MAX_FEED_BYTES.toLong() + 1)) {
+                            error("Feed file is too large (max 256 KB)")
+                        }
+                        val bytes = source.readByteArray()
+                        val jsonText = bytes.toString(Charsets.UTF_8)
+                        val id = existingId ?: "url_${UUID.randomUUID()}"
+                        parseFeedJson(jsonText, feedId = id, feedUrl = normalized).getOrThrow()
+                    }
+                }
+            }
     }
 
     private val prefs by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
@@ -276,35 +314,11 @@ class PresetFeedStore(
     }
 
     suspend fun fetchFeedFromUrl(rawUrl: String, existingId: String? = null): Result<PresetFeed> =
-        withContext(ioDispatcher) {
-            runCatching {
-                val normalized = rawUrl.trim()
-                val uri = runCatching { URI(normalized) }.getOrNull()
-                    ?: error("Invalid URL")
-                require(uri.scheme.equals("https", ignoreCase = true)) {
-                    "Only HTTPS URLs are supported"
-                }
-                require(!uri.host.isNullOrBlank()) { "Invalid URL host" }
-
-                val request = Request.Builder()
-                    .url(normalized)
-                    .header("Accept", "application/json")
-                    .build()
-
-                httpClient.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) {
-                        error("HTTP ${response.code}")
-                    }
-                    val body = response.body ?: error("Empty response")
-                    val source = body.source()
-                    if (source.request(MAX_FEED_BYTES.toLong() + 1)) {
-                        error("Feed file is too large (max 256 KB)")
-                    }
-                    val bytes = source.readByteArray()
-                    val jsonText = bytes.toString(Charsets.UTF_8)
-                    val id = existingId ?: "url_${UUID.randomUUID()}"
-                    parseFeedJson(jsonText, feedId = id, feedUrl = normalized).getOrThrow()
-                }
-            }
-        }
+        fetchFeedFromUrlInternal(
+            rawUrl = rawUrl,
+            existingId = existingId,
+            client = httpClient,
+            validatePublicUrl = true,
+            dispatcher = ioDispatcher
+        )
 }
