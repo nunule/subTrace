@@ -23,9 +23,11 @@ object CurrencyManager {
         CurrencyInfo("AUD", "A$", "澳大利亚元 (AUD)", 4.70)
     )
 
+    private val currencyByCode: Map<String, CurrencyInfo> =
+        supportedCurrencies.associateBy { it.code.uppercase(Locale.ROOT) }
+
     fun getCurrency(code: String): CurrencyInfo {
-        return supportedCurrencies.firstOrNull { it.code.equals(code, ignoreCase = true) }
-            ?: supportedCurrencies.first()
+        return currencyByCode[code.uppercase(Locale.ROOT)] ?: supportedCurrencies.first()
     }
 
     fun getSymbol(code: String): String {

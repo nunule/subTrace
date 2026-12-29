@@ -112,6 +112,8 @@
     <string name="sheet_active_on_desc">Included in annual total &amp; reminders</string>
     <string name="sheet_active_off_desc">Paused, excluded from annual total</string>
     <string name="sheet_icon_color_label">Icon &amp; Accent Color</string>
+    <string name="sheet_icon_label">Icon</string>
+    <string name="sheet_color_label">Accent Color</string>
     <string name="sheet_notes_label">Notes (optional, e.g. account or card)</string>
     <string name="error_name_required">Please enter a subscription name</string>
     <string name="error_amount_invalid">Please enter a valid amount greater than 0</string>

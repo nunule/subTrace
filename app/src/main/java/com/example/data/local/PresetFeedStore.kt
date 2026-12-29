@@ -10,7 +10,10 @@ import com.example.data.model.PresetService
 import com.example.util.PublicOnlyDns
 import com.example.util.PublicUrlValidator
 import com.example.util.ValidatedRedirectInterceptor
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -18,8 +21,12 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 
-class PresetFeedStore(context: Context) {
+class PresetFeedStore(
+    context: Context,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+) {
 
     companion object {
         private const val PREFS_NAME = "subtrack_prefs"
@@ -206,9 +213,10 @@ class PresetFeedStore(context: Context) {
             rawUrl: String,
             existingId: String? = null,
             client: OkHttpClient = httpClient,
-            validatePublicUrl: Boolean = true
+            validatePublicUrl: Boolean = true,
+            dispatcher: CoroutineDispatcher = Dispatchers.IO
         ): Result<PresetFeed> =
-            withContext(Dispatchers.IO) {
+            withContext(dispatcher) {
                 runCatching {
                     val normalized = if (validatePublicUrl) {
                         PublicUrlValidator.requirePublicHttpsUrl(rawUrl)
@@ -239,7 +247,14 @@ class PresetFeedStore(context: Context) {
             }
     }
 
-    private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val prefs by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    }
+    private val writeMutex = Mutex()
+    private val customFeedsWriteGeneration = AtomicLong(0L)
+    private var lastPersistedCustomFeedsGeneration = 0L
+    private val subscribedIdsWriteGeneration = AtomicLong(0L)
+    private var lastPersistedSubscribedIdsGeneration = 0L
 
     fun loadSubscribedIds(): Set<String> {
         return if (!prefs.contains(KEY_SUBSCRIBED_IDS)) {
@@ -261,6 +276,49 @@ class PresetFeedStore(context: Context) {
         prefs.edit().putString(KEY_CUSTOM_FEEDS, serializeCustomFeeds(feeds)).apply()
     }
 
+    suspend fun loadSubscribedIdsAsync(): Set<String> = withContext(ioDispatcher) {
+        loadSubscribedIds()
+    }
+
+    suspend fun saveSubscribedIdsAsync(ids: Set<String>) {
+        val snapshot = ids.toSet()
+        val generation = subscribedIdsWriteGeneration.incrementAndGet()
+        withContext(ioDispatcher) {
+            writeMutex.withLock {
+                if (generation < lastPersistedSubscribedIdsGeneration) return@withLock
+                prefs.edit().putStringSet(KEY_SUBSCRIBED_IDS, snapshot).apply()
+                lastPersistedSubscribedIdsGeneration = generation
+            }
+        }
+    }
+
+    suspend fun loadCustomFeedsAsync(): List<PresetFeed> = withContext(ioDispatcher) {
+        loadCustomFeeds()
+    }
+
+    suspend fun loadFeedSnapshotAsync(): Pair<List<PresetFeed>, Set<String>> = withContext(ioDispatcher) {
+        loadCustomFeeds() to loadSubscribedIds()
+    }
+
+    suspend fun saveCustomFeedsAsync(feeds: List<PresetFeed>) {
+        val snapshot = feeds.toList()
+        val generation = customFeedsWriteGeneration.incrementAndGet()
+        withContext(ioDispatcher) {
+            writeMutex.withLock {
+                if (generation < lastPersistedCustomFeedsGeneration) return@withLock
+                val serialized = serializeCustomFeeds(snapshot)
+                prefs.edit().putString(KEY_CUSTOM_FEEDS, serialized).apply()
+                lastPersistedCustomFeedsGeneration = generation
+            }
+        }
+    }
+
     suspend fun fetchFeedFromUrl(rawUrl: String, existingId: String? = null): Result<PresetFeed> =
-        fetchFeedFromUrlInternal(rawUrl = rawUrl, existingId = existingId, client = httpClient, validatePublicUrl = true)
+        fetchFeedFromUrlInternal(
+            rawUrl = rawUrl,
+            existingId = existingId,
+            client = httpClient,
+            validatePublicUrl = true,
+            dispatcher = ioDispatcher
+        )
 }
