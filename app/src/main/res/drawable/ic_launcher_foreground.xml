@@ -1,0 +1,54 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Center 54,54 safe circle: 66dp diameter = radius 33dp (bounds 21 to 87) -->
+    <!-- Gradient glow behind subscription card -->
+    <path
+        android:fillColor="#156366F1"
+        android:pathData="M 54,26 A 28,28 0 1 1 53.9,26 Z" />
+
+    <!-- Renewal circular cycle arrow -->
+    <path
+        android:strokeColor="#818CF8"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M 54,30 A 24,24 0 0 1 76,46" />
+    <path
+        android:strokeColor="#818CF8"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M 54,78 A 24,24 0 0 1 32,62" />
+    <!-- Arrow heads -->
+    <path
+        android:fillColor="#818CF8"
+        android:pathData="M 76,41 L 79,48 L 72,48 Z" />
+    <path
+        android:fillColor="#818CF8"
+        android:pathData="M 32,67 L 29,60 L 36,60 Z" />
+
+    <!-- Minimalist Subscription Card shape -->
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M 37,39 C 37,36.2 39.2,34 42,34 L 66,34 C 68.8,34 71,36.2 71,39 L 71,69 C 71,71.8 68.8,74 66,74 L 42,74 C 39.2,74 37,71.8 37,69 Z" />
+
+    <!-- Card top colored bar / chip -->
+    <path
+        android:fillColor="#6366F1"
+        android:pathData="M 37,39 C 37,36.2 39.2,34 42,34 L 66,34 C 68.8,34 71,36.2 71,39 L 71,44 L 37,44 Z" />
+
+    <!-- Card chip & lines -->
+    <path
+        android:fillColor="#E2E8F0"
+        android:pathData="M 43,49 L 55,49 A 2,2 0 0 1 57,51 L 57,53 A 2,2 0 0 1 55,55 L 43,55 A 2,2 0 0 1 41,53 L 41,51 A 2,2 0 0 1 43,49 Z" />
+    <path
+        android:fillColor="#CBD5E1"
+        android:pathData="M 42,61 L 62,61 A 1.5,1.5 0 0 1 63.5,62.5 L 63.5,62.5 A 1.5,1.5 0 0 1 62,64 L 42,64 A 1.5,1.5 0 0 1 40.5,62.5 L 40.5,62.5 A 1.5,1.5 0 0 1 42,61 Z" />
+    <path
+        android:fillColor="#CBD5E1"
+        android:pathData="M 42,67 L 54,67 A 1.5,1.5 0 0 1 55.5,68.5 L 55.5,68.5 A 1.5,1.5 0 0 1 54,70 L 42,70 A 1.5,1.5 0 0 1 40.5,68.5 L 40.5,68.5 A 1.5,1.5 0 0 1 42,67 Z" />
+</vector>

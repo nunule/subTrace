@@ -1,0 +1,276 @@
+<resources>
+    <string name="app_name">SubTrack 订阅记</string>
+    <string name="app_title">订阅记</string>
+    <string name="app_subtitle">SubTrack</string>
+    <string name="action_add">记一笔</string>
+    <string name="action_add_now">立即添加</string>
+    <string name="action_enable">开启</string>
+    <string name="action_close">关闭</string>
+    <string name="action_confirm">确定</string>
+    <string name="action_cancel">取消</string>
+    <string name="action_delete">删除</string>
+    <string name="action_save_changes">保存修改</string>
+    <string name="action_confirm_add">确认添加</string>
+    <string name="sheet_action_add">添加</string>
+    <string name="sheet_action_save">保存</string>
+    <string name="action_edit">修改</string>
+    <string name="action_undo">撤销</string>
+    <string name="action_language">语言</string>
+
+    <!-- Language Options -->
+    <string name="lang_system">跟随系统</string>
+    <string name="lang_zh">中文</string>
+    <string name="lang_en">English</string>
+    <string name="lang_chip_zh">中</string>
+    <string name="lang_chip_en">EN</string>
+    <string name="snackbar_lang_changed">已切换语言为：%1$s</string>
+
+    <!-- Summary Card -->
+    <string name="summary_annual_total">年度汇总总金额</string>
+    <string name="summary_per_year"> /年</string>
+    <string name="summary_monthly_avg">月均折算</string>
+    <string name="summary_active">生效会员</string>
+    <string name="summary_active_count">%1$d 项</string>
+    <string name="summary_due_7d">7日内到期</string>
+    <string name="summary_due_overdue">待续/逾期</string>
+    <string name="summary_none_due">无待续</string>
+    <string name="summary_due_count">%1$d 项待续</string>
+    <string name="summary_overdue_count">逾期 %1$d 项</string>
+    <string name="summary_due_and_overdue">%1$d 项 / 逾%2$d</string>
+    <string name="cd_annual_stats">年度统计</string>
+    <string name="cd_switch_currency">切换币种</string>
+
+    <!-- Permission Banner -->
+    <string name="perm_title">允许发送续费提醒</string>
+    <string name="perm_desc">会员到期前及时通知，避免遗忘续费</string>
+    <string name="snackbar_perm_granted">已开启订阅到期通知权限</string>
+    <string name="snackbar_perm_denied">未授予通知权限，到期提醒可能无法弹出</string>
+
+    <!-- List & Filter & Sort -->
+    <string name="list_title_all">全部订阅列表</string>
+    <string name="list_count">共 %1$d 项</string>
+    <string name="empty_all_title">暂无订阅记录</string>
+    <string name="empty_category_title">该分类下暂无订阅</string>
+    <string name="empty_subtitle">点击右上角「记一笔」按钮快速添加会员或订阅</string>
+    <string name="cd_sort">排序方式</string>
+    <string name="sort_next_date">到期时间</string>
+    <string name="sort_annual_cost">年支出从高到低</string>
+    <string name="sort_name">名称排序</string>
+
+    <!-- Categories -->
+    <string name="cat_all">全部</string>
+    <string name="cat_ai">AI效率工具</string>
+    <string name="cat_streaming">影视流媒体</string>
+    <string name="cat_music">音乐音频</string>
+    <string name="cat_cloud">云存储</string>
+    <string name="cat_gaming">游戏娱乐</string>
+    <string name="cat_fitness">健身运动</string>
+    <string name="cat_utilities">生活日常</string>
+    <string name="cat_security">安全隐私</string>
+    <string name="cat_other">其他</string>
+
+    <!-- Billing Cycles -->
+    <string name="cycle_weekly">每周</string>
+    <string name="cycle_monthly">每月</string>
+    <string name="cycle_quarterly">每季</string>
+    <string name="cycle_yearly">每年</string>
+
+    <!-- Subscription Card -->
+    <string name="status_paused">已暂停</string>
+    <string name="label_next_billing">扣费日: %1$s</string>
+    <string name="cd_reminder_off">已关闭提醒</string>
+    <string name="cd_more_actions">更多操作</string>
+    <string name="badge_due_today">今日扣费</string>
+    <string name="badge_due_tomorrow">明日扣费</string>
+    <string name="badge_due_in_days">%1$d天后到期</string>
+    <string name="badge_overdue_days">逾期%1$d天</string>
+    <string name="menu_mark_renewed">已续费一期 (顺延日期)</string>
+    <string name="menu_pause">暂停订阅</string>
+    <string name="menu_resume">恢复订阅</string>
+    <string name="menu_test_reminder">测试提醒通知</string>
+    <string name="menu_edit_details">编辑订阅详情</string>
+    <string name="menu_delete">删除该记录</string>
+
+    <!-- Add/Edit Sheet -->
+    <string name="sheet_title_add">添加新的付费订阅</string>
+    <string name="sheet_title_edit">编辑付费订阅</string>
+    <string name="sheet_presets_label">快速预设服务 (点击快速填入)</string>
+    <string name="sheet_name_label">订阅/会员名称 (例如 Netflix, ChatGPT)</string>
+    <string name="sheet_amount_label">扣费金额 (%1$s)</string>
+    <string name="sheet_currency_label">扣费币种</string>
+    <string name="sheet_cycle_label">付费周期</string>
+    <string name="sheet_category_label">分类类别</string>
+    <string name="sheet_next_date_label">下个扣费/到期日</string>
+    <string name="sheet_reminder_title">到期提醒通知</string>
+    <string name="sheet_reminder_desc">到期前通过系统通知提醒，避免意外扣费</string>
+    <string name="sheet_reminder_days_label">提前提醒天数：</string>
+    <string name="reminder_same_day">当天提醒</string>
+    <string name="reminder_1d">提前1天</string>
+    <string name="reminder_3d">提前3天</string>
+    <string name="reminder_7d">提前7天</string>
+    <string name="sheet_active_title">启用此订阅</string>
+    <string name="sheet_active_on_desc">计入年度汇总并接收提醒</string>
+    <string name="sheet_active_off_desc">已暂停，不计入年度汇总</string>
+    <string name="sheet_icon_color_label">图标与主题色</string>
+    <string name="sheet_notes_label">备注信息 (可选，例如账号、绑定的卡)</string>
+    <string name="error_name_required">请输入订阅名称</string>
+    <string name="error_amount_invalid">请输入大于 0 的有效金额</string>
+    <string name="cd_select_date">选择扣费日期</string>
+    <string name="cd_notification_icon">通知提醒</string>
+    <string name="cd_selected_color">已选颜色</string>
+
+    <!-- Presets -->
+    <string name="preset_gym">健身房年卡</string>
+    <string name="preset_broadband">宽带光纤年费</string>
+    <string name="preset_mobile">手机话费套餐</string>
+    <string name="preset_bilibili">Bilibili 大会员</string>
+
+    <!-- Icon Descriptions -->
+    <string name="icon_play">视频/播放</string>
+    <string name="icon_music">音乐/播客</string>
+    <string name="icon_ai">AI/智能</string>
+    <string name="icon_cloud">云盘/存储</string>
+    <string name="icon_code">开发/技术</string>
+    <string name="icon_game">游戏/电竞</string>
+    <string name="icon_fitness">健身/运动</string>
+    <string name="icon_book">阅读/知识</string>
+    <string name="icon_shield">安全/密码</string>
+    <string name="icon_globe">网络/日常</string>
+    <string name="icon_coffee">餐饮/生活</string>
+    <string name="icon_card">会员/通用</string>
+
+    <!-- Currency Dialog -->
+    <string name="currency_dialog_title">切换全局结算币种</string>
+    <string name="currency_dialog_desc">所有不同币种的会员订阅（如 Netflix 美元、PSN 港币、Switch 日元）都将统一折算为此币种并自动计算年度汇总总金额：</string>
+    <string name="currency_rate_hint">参考汇率: 1 %1$s ≈ %2$s CNY</string>
+    <string name="cd_selected">已选择</string>
+    <string name="currency_cny">人民币 (CNY)</string>
+    <string name="currency_usd">美元 (USD)</string>
+    <string name="currency_eur">欧元 (EUR)</string>
+    <string name="currency_jpy">日元 (JPY)</string>
+    <string name="currency_gbp">英镑 (GBP)</string>
+    <string name="currency_hkd">港币 (HKD)</string>
+    <string name="currency_sgd">新加坡元 (SGD)</string>
+    <string name="currency_cad">加拿大元 (CAD)</string>
+    <string name="currency_aud">澳大利亚元 (AUD)</string>
+
+    <!-- Snackbars -->
+    <string name="snackbar_added_with_reminder">已添加「%1$s」并安排到期提醒</string>
+    <string name="snackbar_added">已添加「%1$s」</string>
+    <string name="snackbar_updated">已更新「%1$s」</string>
+    <string name="snackbar_deleted">已删除「%1$s」</string>
+    <string name="snackbar_renewed">已完成「%1$s」续费，扣费日已顺延</string>
+    <string name="snackbar_paused">已暂停「%1$s」，不计入年度汇总</string>
+    <string name="snackbar_resumed">已恢复「%1$s」</string>
+    <string name="snackbar_test_sent">已发送「%1$s」测试提醒通知</string>
+    <string name="snackbar_test_blocked">通知权限未开启，请先允许通知后再试</string>
+    <string name="snackbar_currency_changed">已将全局结算币种切换为 %1$s</string>
+
+    <!-- Notifications -->
+    <string name="notif_channel_name">订阅到期提醒</string>
+    <string name="notif_channel_desc">在订阅会员即将到期或扣费时向您发送通知提醒</string>
+    <string name="notif_default_name">订阅服务</string>
+    <string name="notif_title_overdue">【已逾期】%1$s 待续费</string>
+    <string name="notif_title_today">【今日扣费】%1$s</string>
+    <string name="notif_title_upcoming">【续费提醒】%1$s 即将扣费</string>
+    <string name="notif_body_overdue">您的 %1$s 会员订阅已逾期 %2$d 天（%3$s），请确认是否已完成续费。</string>
+    <string name="notif_body_today">您的 %1$s 会员订阅今日扣费 %2$s，请确保账户余额充足。</string>
+    <string name="notif_body_tomorrow">您的 %1$s 会员订阅明日扣费 %2$s，请确认是否继续订阅。</string>
+    <string name="notif_body_days">您的 %1$s 会员订阅将在 %2$d 天后扣费 %3$s，请确认是否继续订阅。</string>
+
+    <!-- Date Formats -->
+    <string name="date_format_full">yyyy年MM月dd日</string>
+    <string name="date_format_short">MM月dd日</string>
+    <string name="date_format_with_weekday">yyyy年MM月dd日 (E)</string>
+
+    <!-- More Menu & Excel Export -->
+    <string name="cd_more_options">更多选项</string>
+    <string name="action_export_excel">导出 Excel (.xlsx)</string>
+    <string name="action_export_short">导出 Excel</string>
+    <string name="action_manage_feeds">预设订阅源</string>
+    <string name="snackbar_export_empty">暂无可导出的订阅记录</string>
+    <string name="snackbar_export_success">已成功导出 %1$d 条订阅到 Excel (.xlsx)</string>
+    <string name="snackbar_export_failed">导出失败：%1$s</string>
+    <string name="excel_sheet_details">订阅明细</string>
+    <string name="excel_sheet_summary">年度汇总</string>
+    <string name="excel_col_name">订阅名称</string>
+    <string name="excel_col_category">分类</string>
+    <string name="excel_col_amount">金额</string>
+    <string name="excel_col_currency">币种</string>
+    <string name="excel_col_cycle">扣费周期</string>
+    <string name="excel_col_annual_base">年化支出(%1$s)</string>
+    <string name="excel_col_next_date">下次扣费日</string>
+    <string name="excel_col_reminder">到期提醒</string>
+    <string name="excel_col_reminder_days">提前天数</string>
+    <string name="excel_col_status">状态</string>
+    <string name="excel_col_notes">备注</string>
+    <string name="excel_col_share">占比</string>
+    <string name="excel_status_active">生效中</string>
+    <string name="excel_status_paused">已暂停</string>
+    <string name="excel_bool_yes">是</string>
+    <string name="excel_bool_no">否</string>
+    <string name="excel_metric_col">统计项</string>
+    <string name="excel_value_col">数值</string>
+    <string name="excel_summary_base_currency">结算币种</string>
+    <string name="excel_summary_exported_at">导出时间</string>
+    <string name="excel_summary_active_count">生效订阅数</string>
+    <string name="excel_summary_paused_count">已暂停数</string>
+    <string name="excel_summary_annual_total">年度汇总支出</string>
+    <string name="excel_summary_monthly_avg">月均折算</string>
+
+    <!-- Extra Preset Names -->
+    <string name="preset_jd_plus">京东 PLUS 会员</string>
+    <string name="preset_88vip">淘宝 88VIP</string>
+    <string name="preset_weread">微信读书无限卡</string>
+    <string name="preset_dedao">得到会员</string>
+
+    <!-- Preset Feed Subscriptions (Calendar-style) -->
+    <string name="feeds_manage_button">订阅源 (%1$d/%2$d)</string>
+    <string name="feeds_sheet_title">预设服务订阅源</string>
+    <string name="feeds_sheet_subtitle">像苹果日历订阅一样，开启对应订阅包后，相关应用与图标会自动添加到快速预设中</string>
+    <string name="feeds_stats_summary">已订阅 %1$d/%2$d 个源 · 共 %3$d 个预设服务</string>
+    <string name="feeds_filter_all">全部已订</string>
+    <string name="feeds_badge_new">新</string>
+    <string name="feeds_item_count">%1$d 项预设</string>
+    <string name="feeds_custom_badge">自定义</string>
+    <string name="feeds_url_badge">URL 订阅</string>
+    <string name="feeds_empty_subscribed">当前未订阅任何快速预设源</string>
+    <string name="feeds_go_subscribe">去订阅服务源</string>
+    <string name="feeds_add_button">新建 / 导入订阅源</string>
+    <string name="feeds_tab_custom">自定义预设</string>
+    <string name="feeds_tab_url">URL 订阅源</string>
+    <string name="feeds_custom_name_label">服务 / 应用名称</string>
+    <string name="feeds_custom_amount_label">默认金额 (%1$s)</string>
+    <string name="feeds_custom_save">添加到我的预设</string>
+    <string name="feeds_url_label">HTTPS JSON 订阅源地址</string>
+    <string name="feeds_url_hint">需返回包含 name 与 items 数组的 JSON（支持可选 iconUrl：https:// 图片链接，拉取后自动缓存）。</string>
+    <string name="feeds_icon_url_label">远程图标地址（可选，https:// PNG/WebP）</string>
+    <string name="feeds_icon_url_error">图标地址必须以 https:// 开头</string>
+    <string name="feeds_url_subscribe">拉取并订阅</string>
+    <string name="feeds_url_fetching">正在拉取订阅源…</string>
+    <string name="feeds_url_error_invalid">请输入有效的 https:// 地址</string>
+    <string name="feeds_url_error_generic">订阅失败：%1$s</string>
+    <string name="cd_refresh_feed">刷新 URL 订阅源</string>
+    <string name="cd_delete_feed">移除自定义订阅源</string>
+    <string name="snackbar_feed_subscribed">已订阅「%1$s」，新增 %2$d 个快速预设</string>
+    <string name="snackbar_feed_unsubscribed">已取消订阅「%1$s」</string>
+    <string name="snackbar_feed_refreshed">已刷新「%1$s」（%2$d 个预设）</string>
+    <string name="snackbar_feed_deleted">已移除自定义源「%1$s」</string>
+    <string name="snackbar_custom_preset_added">已将「%1$s」加入我的自定义预设</string>
+
+    <!-- Built-in Feed Titles & Descriptions -->
+    <string name="feed_ai_title">AI 与效率工具</string>
+    <string name="feed_ai_desc">ChatGPT、Claude、Copilot、Cursor、Notion、Midjourney</string>
+    <string name="feed_streaming_title">影音与音乐</string>
+    <string name="feed_streaming_desc">Netflix、Spotify、YouTube Premium、Disney+、Bilibili</string>
+    <string name="feed_cloud_title">云存储与安全</string>
+    <string name="feed_cloud_desc">iCloud+、Google One、1Password、Adobe CC、JetBrains</string>
+    <string name="feed_gaming_title">主机与游戏会员</string>
+    <string name="feed_gaming_desc">Switch Online、PlayStation Plus、Xbox Game Pass、EA Play</string>
+    <string name="feed_daily_title">生活缴费与健身</string>
+    <string name="feed_daily_desc">健身房年卡、宽带光纤、话费套餐、京东 PLUS、淘宝 88VIP</string>
+    <string name="feed_reading_title">阅读与学习成长</string>
+    <string name="feed_reading_desc">微信读书、得到会员、Duolingo Super、Kindle Unlimited</string>
+    <string name="feed_custom_title">我的自定义预设</string>
+    <string name="feed_custom_desc">由您在本地创建的个性化服务模板</string>
+</resources>

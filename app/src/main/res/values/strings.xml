@@ -1,0 +1,276 @@
+<resources>
+    <string name="app_name">SubTrack 订阅记</string>
+    <string name="app_title">SubTrack</string>
+    <string name="app_subtitle">Subscriptions</string>
+    <string name="action_add">Add</string>
+    <string name="action_add_now">Add Now</string>
+    <string name="action_enable">Enable</string>
+    <string name="action_close">Close</string>
+    <string name="action_confirm">OK</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_save_changes">Save Changes</string>
+    <string name="action_confirm_add">Add Subscription</string>
+    <string name="sheet_action_add">Add</string>
+    <string name="sheet_action_save">Save</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_undo">Undo</string>
+    <string name="action_language">Language</string>
+
+    <!-- Language Options -->
+    <string name="lang_system">Follow System</string>
+    <string name="lang_zh">中文</string>
+    <string name="lang_en">English</string>
+    <string name="lang_chip_zh">中</string>
+    <string name="lang_chip_en">EN</string>
+    <string name="snackbar_lang_changed">Language switched to %1$s</string>
+
+    <!-- Summary Card -->
+    <string name="summary_annual_total">Annual Total</string>
+    <string name="summary_per_year"> /yr</string>
+    <string name="summary_monthly_avg">Monthly Avg</string>
+    <string name="summary_active">Active</string>
+    <string name="summary_active_count">%1$d</string>
+    <string name="summary_due_7d">Due in 7d</string>
+    <string name="summary_due_overdue">Due / Overdue</string>
+    <string name="summary_none_due">All clear</string>
+    <string name="summary_due_count">%1$d due</string>
+    <string name="summary_overdue_count">%1$d overdue</string>
+    <string name="summary_due_and_overdue">%1$d due / %2$d late</string>
+    <string name="cd_annual_stats">Annual stats</string>
+    <string name="cd_switch_currency">Switch currency</string>
+
+    <!-- Permission Banner -->
+    <string name="perm_title">Enable Renewal Reminders</string>
+    <string name="perm_desc">Get notified before subscriptions renew so you never forget</string>
+    <string name="snackbar_perm_granted">Renewal notification permission enabled</string>
+    <string name="snackbar_perm_denied">Notification permission not granted; reminders may not appear</string>
+
+    <!-- List & Filter & Sort -->
+    <string name="list_title_all">All Subscriptions</string>
+    <string name="list_count">%1$d total</string>
+    <string name="empty_all_title">No subscriptions yet</string>
+    <string name="empty_category_title">No subscriptions in this category</string>
+    <string name="empty_subtitle">Tap \"Add\" in the top right to track a membership or subscription</string>
+    <string name="cd_sort">Sort by</string>
+    <string name="sort_next_date">Due date</string>
+    <string name="sort_annual_cost">Annual cost</string>
+    <string name="sort_name">Name</string>
+
+    <!-- Categories -->
+    <string name="cat_all">All</string>
+    <string name="cat_ai">AI &amp; Tools</string>
+    <string name="cat_streaming">Streaming</string>
+    <string name="cat_music">Music &amp; Audio</string>
+    <string name="cat_cloud">Cloud Storage</string>
+    <string name="cat_gaming">Gaming</string>
+    <string name="cat_fitness">Fitness</string>
+    <string name="cat_utilities">Daily Life</string>
+    <string name="cat_security">Security</string>
+    <string name="cat_other">Other</string>
+
+    <!-- Billing Cycles -->
+    <string name="cycle_weekly">Weekly</string>
+    <string name="cycle_monthly">Monthly</string>
+    <string name="cycle_quarterly">Quarterly</string>
+    <string name="cycle_yearly">Yearly</string>
+
+    <!-- Subscription Card -->
+    <string name="status_paused">Paused</string>
+    <string name="label_next_billing">Next: %1$s</string>
+    <string name="cd_reminder_off">Reminder off</string>
+    <string name="cd_more_actions">More actions</string>
+    <string name="badge_due_today">Due today</string>
+    <string name="badge_due_tomorrow">Tomorrow</string>
+    <string name="badge_due_in_days">In %1$dd</string>
+    <string name="badge_overdue_days">%1$dd overdue</string>
+    <string name="menu_mark_renewed">Mark renewed (+1 cycle)</string>
+    <string name="menu_pause">Pause subscription</string>
+    <string name="menu_resume">Resume subscription</string>
+    <string name="menu_test_reminder">Send test reminder</string>
+    <string name="menu_edit_details">Edit details</string>
+    <string name="menu_delete">Delete record</string>
+
+    <!-- Add/Edit Sheet -->
+    <string name="sheet_title_add">Add Subscription</string>
+    <string name="sheet_title_edit">Edit Subscription</string>
+    <string name="sheet_presets_label">Quick presets (tap to fill)</string>
+    <string name="sheet_name_label">Service / Membership name (e.g. Netflix, ChatGPT)</string>
+    <string name="sheet_amount_label">Amount (%1$s)</string>
+    <string name="sheet_currency_label">Billing Currency</string>
+    <string name="sheet_cycle_label">Billing Cycle</string>
+    <string name="sheet_category_label">Category</string>
+    <string name="sheet_next_date_label">Next Billing / Renewal Date</string>
+    <string name="sheet_reminder_title">Renewal Reminder</string>
+    <string name="sheet_reminder_desc">Notify before renewal to avoid unexpected charges</string>
+    <string name="sheet_reminder_days_label">Remind me:</string>
+    <string name="reminder_same_day">Same day</string>
+    <string name="reminder_1d">1d before</string>
+    <string name="reminder_3d">3d before</string>
+    <string name="reminder_7d">7d before</string>
+    <string name="sheet_active_title">Active Subscription</string>
+    <string name="sheet_active_on_desc">Included in annual total &amp; reminders</string>
+    <string name="sheet_active_off_desc">Paused, excluded from annual total</string>
+    <string name="sheet_icon_color_label">Icon &amp; Accent Color</string>
+    <string name="sheet_notes_label">Notes (optional, e.g. account or card)</string>
+    <string name="error_name_required">Please enter a subscription name</string>
+    <string name="error_amount_invalid">Please enter a valid amount greater than 0</string>
+    <string name="cd_select_date">Pick billing date</string>
+    <string name="cd_notification_icon">Reminder notification</string>
+    <string name="cd_selected_color">Selected color</string>
+
+    <!-- Presets (localized display names for Chinese-named presets) -->
+    <string name="preset_gym">Gym Membership</string>
+    <string name="preset_broadband">Fiber Broadband</string>
+    <string name="preset_mobile">Mobile Plan</string>
+    <string name="preset_bilibili">Bilibili VIP</string>
+
+    <!-- Icon Descriptions -->
+    <string name="icon_play">Video</string>
+    <string name="icon_music">Music</string>
+    <string name="icon_ai">AI</string>
+    <string name="icon_cloud">Cloud</string>
+    <string name="icon_code">Dev</string>
+    <string name="icon_game">Gaming</string>
+    <string name="icon_fitness">Fitness</string>
+    <string name="icon_book">Reading</string>
+    <string name="icon_shield">Security</string>
+    <string name="icon_globe">Network</string>
+    <string name="icon_coffee">Lifestyle</string>
+    <string name="icon_card">Card</string>
+
+    <!-- Currency Dialog -->
+    <string name="currency_dialog_title">Base Settlement Currency</string>
+    <string name="currency_dialog_desc">All subscriptions in different currencies will be converted into this currency for the annual total:</string>
+    <string name="currency_rate_hint">Ref rate: 1 %1$s ≈ %2$s CNY</string>
+    <string name="cd_selected">Selected</string>
+    <string name="currency_cny">Chinese Yuan (CNY)</string>
+    <string name="currency_usd">US Dollar (USD)</string>
+    <string name="currency_eur">Euro (EUR)</string>
+    <string name="currency_jpy">Japanese Yen (JPY)</string>
+    <string name="currency_gbp">British Pound (GBP)</string>
+    <string name="currency_hkd">Hong Kong Dollar (HKD)</string>
+    <string name="currency_sgd">Singapore Dollar (SGD)</string>
+    <string name="currency_cad">Canadian Dollar (CAD)</string>
+    <string name="currency_aud">Australian Dollar (AUD)</string>
+
+    <!-- Snackbars -->
+    <string name="snackbar_added_with_reminder">Added \"%1$s\" and scheduled reminder</string>
+    <string name="snackbar_added">Added \"%1$s\"</string>
+    <string name="snackbar_updated">Updated \"%1$s\"</string>
+    <string name="snackbar_deleted">Deleted \"%1$s\"</string>
+    <string name="snackbar_renewed">Renewed \"%1$s\", next date updated</string>
+    <string name="snackbar_paused">Paused \"%1$s\" (excluded from annual total)</string>
+    <string name="snackbar_resumed">Resumed \"%1$s\"</string>
+    <string name="snackbar_test_sent">Sent test reminder for \"%1$s\"</string>
+    <string name="snackbar_test_blocked">Notifications disabled. Please enable them and retry</string>
+    <string name="snackbar_currency_changed">Base currency switched to %1$s</string>
+
+    <!-- Notifications -->
+    <string name="notif_channel_name">Renewal Reminders</string>
+    <string name="notif_channel_desc">Alerts before your subscriptions renew or charge</string>
+    <string name="notif_default_name">Subscription</string>
+    <string name="notif_title_overdue">[Overdue] %1$s renewal due</string>
+    <string name="notif_title_today">[Due Today] %1$s</string>
+    <string name="notif_title_upcoming">[Reminder] %1$s renewing soon</string>
+    <string name="notif_body_overdue">Your %1$s subscription is %2$d days overdue (%3$s). Please check if it was renewed.</string>
+    <string name="notif_body_today">Your %1$s subscription charges %2$s today. Please check your payment method.</string>
+    <string name="notif_body_tomorrow">Your %1$s subscription charges %2$s tomorrow. Confirm if you wish to keep it.</string>
+    <string name="notif_body_days">Your %1$s subscription charges %3$s in %2$d days. Confirm if you wish to keep it.</string>
+
+    <!-- Date Formats -->
+    <string name="date_format_full">MMM dd, yyyy</string>
+    <string name="date_format_short">MMM dd</string>
+    <string name="date_format_with_weekday">EEE, MMM dd, yyyy</string>
+
+    <!-- More Menu & Excel Export -->
+    <string name="cd_more_options">More options</string>
+    <string name="action_export_excel">Export Excel (.xlsx)</string>
+    <string name="action_export_short">Export</string>
+    <string name="action_manage_feeds">Preset Feeds</string>
+    <string name="snackbar_export_empty">No subscriptions to export yet</string>
+    <string name="snackbar_export_success">Exported %1$d subscriptions to Excel (.xlsx)</string>
+    <string name="snackbar_export_failed">Export failed: %1$s</string>
+    <string name="excel_sheet_details">Subscriptions</string>
+    <string name="excel_sheet_summary">Summary</string>
+    <string name="excel_col_name">Service Name</string>
+    <string name="excel_col_category">Category</string>
+    <string name="excel_col_amount">Amount</string>
+    <string name="excel_col_currency">Currency</string>
+    <string name="excel_col_cycle">Billing Cycle</string>
+    <string name="excel_col_annual_base">Annual Cost (%1$s)</string>
+    <string name="excel_col_next_date">Next Billing Date</string>
+    <string name="excel_col_reminder">Reminder</string>
+    <string name="excel_col_reminder_days">Days Before</string>
+    <string name="excel_col_status">Status</string>
+    <string name="excel_col_notes">Notes</string>
+    <string name="excel_col_share">Share</string>
+    <string name="excel_status_active">Active</string>
+    <string name="excel_status_paused">Paused</string>
+    <string name="excel_bool_yes">Yes</string>
+    <string name="excel_bool_no">No</string>
+    <string name="excel_metric_col">Metric</string>
+    <string name="excel_value_col">Value</string>
+    <string name="excel_summary_base_currency">Base Currency</string>
+    <string name="excel_summary_exported_at">Exported At</string>
+    <string name="excel_summary_active_count">Active Subscriptions</string>
+    <string name="excel_summary_paused_count">Paused Subscriptions</string>
+    <string name="excel_summary_annual_total">Total Annual Spend</string>
+    <string name="excel_summary_monthly_avg">Monthly Average</string>
+
+    <!-- Extra Preset Names -->
+    <string name="preset_jd_plus">JD PLUS</string>
+    <string name="preset_88vip">Taobao 88VIP</string>
+    <string name="preset_weread">WeRead Unlimited</string>
+    <string name="preset_dedao">Dedao Membership</string>
+
+    <!-- Preset Feed Subscriptions (Calendar-style) -->
+    <string name="feeds_manage_button">Feeds (%1$d/%2$d)</string>
+    <string name="feeds_sheet_title">Preset Service Feeds</string>
+    <string name="feeds_sheet_subtitle">Just like calendar subscriptions — subscribe to a pack and its apps appear in Quick Presets</string>
+    <string name="feeds_stats_summary">Subscribed %1$d/%2$d feeds · %3$d presets available</string>
+    <string name="feeds_filter_all">All</string>
+    <string name="feeds_badge_new">NEW</string>
+    <string name="feeds_item_count">%1$d presets</string>
+    <string name="feeds_custom_badge">Custom</string>
+    <string name="feeds_url_badge">URL Feed</string>
+    <string name="feeds_empty_subscribed">No preset feeds subscribed yet</string>
+    <string name="feeds_go_subscribe">Subscribe to Feeds</string>
+    <string name="feeds_add_button">New / Import Feed</string>
+    <string name="feeds_tab_custom">Custom Preset</string>
+    <string name="feeds_tab_url">Subscribe via URL</string>
+    <string name="feeds_custom_name_label">Preset / App Name</string>
+    <string name="feeds_custom_amount_label">Default Amount (%1$s)</string>
+    <string name="feeds_custom_save">Add to My Presets</string>
+    <string name="feeds_url_label">HTTPS JSON Feed URL</string>
+    <string name="feeds_url_hint">Expects JSON with \"name\" and \"items\" (name, category, iconKey, iconUrl, amount, currency, cycle, colorHex). HTTPS icons auto-cache locally.</string>
+    <string name="feeds_icon_url_label">Remote Icon URL (optional, https:// PNG/WebP)</string>
+    <string name="feeds_icon_url_error">Icon URL must start with https://</string>
+    <string name="feeds_url_subscribe">Fetch &amp; Subscribe</string>
+    <string name="feeds_url_fetching">Fetching feed…</string>
+    <string name="feeds_url_error_invalid">Please enter a valid https:// URL</string>
+    <string name="feeds_url_error_generic">Failed to subscribe: %1$s</string>
+    <string name="cd_refresh_feed">Refresh URL feed</string>
+    <string name="cd_delete_feed">Remove custom feed</string>
+    <string name="snackbar_feed_subscribed">Subscribed to \"%1$s\" (+%2$d presets)</string>
+    <string name="snackbar_feed_unsubscribed">Unsubscribed from \"%1$s\"</string>
+    <string name="snackbar_feed_refreshed">Refreshed \"%1$s\" (%2$d presets)</string>
+    <string name="snackbar_feed_deleted">Removed custom feed \"%1$s\"</string>
+    <string name="snackbar_custom_preset_added">Added \"%1$s\" to My Custom Presets</string>
+
+    <!-- Built-in Feed Titles & Descriptions -->
+    <string name="feed_ai_title">AI &amp; Productivity</string>
+    <string name="feed_ai_desc">ChatGPT, Claude, Copilot, Cursor, Notion, Midjourney</string>
+    <string name="feed_streaming_title">Streaming &amp; Music</string>
+    <string name="feed_streaming_desc">Netflix, Spotify, YouTube Premium, Disney+, Bilibili</string>
+    <string name="feed_cloud_title">Cloud &amp; Security</string>
+    <string name="feed_cloud_desc">iCloud+, Google One, 1Password, Adobe CC, JetBrains</string>
+    <string name="feed_gaming_title">Gaming Passes</string>
+    <string name="feed_gaming_desc">Switch Online, PlayStation Plus, Xbox Game Pass, EA Play</string>
+    <string name="feed_daily_title">Daily Life &amp; Fitness</string>
+    <string name="feed_daily_desc">Gym pass, broadband, mobile plan, JD PLUS, 88VIP</string>
+    <string name="feed_reading_title">Reading &amp; Learning</string>
+    <string name="feed_reading_desc">WeRead, Dedao, Duolingo Super, Kindle Unlimited</string>
+    <string name="feed_custom_title">My Custom Presets</string>
+    <string name="feed_custom_desc">Personalized templates you created locally</string>
+</resources>

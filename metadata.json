@@ -1,0 +1,6 @@
+{
+  "name": "SubTrack 订阅记",
+  "description": "极简多币种付费订阅与会员记录应用，支持到期提醒与年度汇总统计",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
