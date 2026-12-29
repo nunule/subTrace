@@ -1,6 +1,22 @@
 package com.example
 
 import android.content.Context
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.AppDatabase
@@ -11,8 +27,11 @@ import com.example.data.model.PresetCatalog
 import com.example.data.model.PresetFeedCatalog
 import com.example.data.model.PresetService
 import com.example.data.model.Subscription
+import com.example.ui.components.AddEditSubscriptionSheet
+import com.example.ui.components.PresetFeedSubscriptionSheet
 import com.example.util.AppLanguage
 import com.example.util.ExcelExporter
+import com.example.util.LocalAppResources
 import com.example.util.LocalizationManager
 import com.example.util.NotificationHelper
 import java.io.ByteArrayInputStream
@@ -24,6 +43,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -34,6 +54,9 @@ import java.util.TimeZone
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class ExampleRobolectricTest {
+
+    @get:Rule
+    val composeTestRule = createComposeRule()
 
     @Test
     fun `read string from context`() {
@@ -487,5 +510,98 @@ class ExampleRobolectricTest {
         } finally {
             helper.close()
         }
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Test
+    fun `custom preset form renders all five localized section headings in english`() {
+        assertCustomPresetSectionHeadings(AppLanguage.EN)
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Test
+    fun `custom preset form renders all five localized section headings in chinese`() {
+        assertCustomPresetSectionHeadings(AppLanguage.ZH)
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    private fun assertCustomPresetSectionHeadings(language: AppLanguage) {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val resources = LocalizationManager.createLocalizedResources(context, language)
+        val isHeading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalAppResources provides resources) {
+                MaterialTheme {
+                    PresetFeedSubscriptionSheet(
+                        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                        feeds = PresetFeedCatalog.builtInFeeds,
+                        subscribedIds = PresetFeedCatalog.defaultSubscribedIds,
+                        newlySubscribedIds = emptySet(),
+                        isFetchingUrl = false,
+                        urlError = null,
+                        onToggleFeed = { _, _ -> },
+                        onAddCustomPreset = {},
+                        onSubscribeUrl = {},
+                        onRefreshUrlFeed = {},
+                        onDeleteCustomFeed = {},
+                        onClearUrlError = {},
+                        onDismiss = {}
+                    )
+                }
+            }
+        }
+
+        composeTestRule.onNodeWithTag("toggle_add_feed_panel_button").performClick()
+        composeTestRule.waitForIdle()
+
+        val expectedHeadingResIds = listOf(
+            R.string.sheet_currency_label,
+            R.string.sheet_cycle_label,
+            R.string.sheet_category_label,
+            R.string.sheet_icon_label,
+            R.string.sheet_color_label
+        )
+        expectedHeadingResIds.forEach { resId ->
+            val labelText = resources.getString(resId)
+            composeTestRule.onNode(hasText(labelText) and isHeading).assertExists()
+        }
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Config(sdk = [36], qualifiers = "w411dp-h2000dp")
+    @Test
+    fun `shared icon and color selectors meet 48dp touch target bounds and toggle selection`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val resources = LocalizationManager.createLocalizedResources(context, AppLanguage.EN)
+
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalAppResources provides resources) {
+                MaterialTheme {
+                    AddEditSubscriptionSheet(
+                        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                        initialSubscription = null,
+                        onDismiss = {},
+                        onSave = {},
+                        onDelete = {}
+                    )
+                }
+            }
+        }
+
+        val iconNode = composeTestRule.onNodeWithTag("sheet_icon_code")
+        iconNode.performScrollTo()
+        iconNode.assertWidthIsAtLeast(48.dp)
+        iconNode.assertHeightIsAtLeast(48.dp)
+        iconNode.performClick()
+        iconNode.assertIsSelected()
+
+        val targetHex = PresetCatalog.accentColors[4]
+        val swatchNode = composeTestRule.onNodeWithTag("sheet_color_$targetHex")
+        swatchNode.performScrollTo()
+        swatchNode.assertWidthIsAtLeast(48.dp)
+        swatchNode.assertHeightIsAtLeast(48.dp)
+        swatchNode.performClick()
+        swatchNode.assertIsSelected()
     }
 }

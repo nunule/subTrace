@@ -19,13 +19,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import coil.compose.SubcomposeAsyncImage
+import coil.compose.AsyncImage
 import coil.request.CachePolicy
 import coil.request.ImageRequest
 import com.example.data.local.PresetFeedStore
@@ -46,6 +51,24 @@ object IconProvider {
             "globe" -> Icons.Default.Language
             "coffee" -> Icons.Default.LocalCafe
             else -> Icons.Default.CreditCard
+        }
+    }
+}
+
+private class TintedPainter(
+    private val delegate: Painter,
+    private val tint: Color
+) : Painter() {
+    override val intrinsicSize: Size
+        get() = delegate.intrinsicSize
+
+    override fun DrawScope.onDraw() {
+        with(delegate) {
+            draw(
+                size = size,
+                alpha = 1f,
+                colorFilter = ColorFilter.tint(tint)
+            )
         }
     }
 }
@@ -87,26 +110,19 @@ fun SubscriptionIcon(
             .crossfade(true)
             .build()
     }
+    val baseFallbackPainter = rememberVectorPainter(fallbackIcon)
+    val tintedFallbackPainter = remember(baseFallbackPainter, tint) {
+        TintedPainter(baseFallbackPainter, tint)
+    }
 
-    SubcomposeAsyncImage(
+    AsyncImage(
         model = request,
         imageLoader = imageLoader,
         contentDescription = contentDescription,
+        placeholder = tintedFallbackPainter,
+        error = tintedFallbackPainter,
+        fallback = tintedFallbackPainter,
         contentScale = ContentScale.Crop,
-        modifier = modifier.clip(RoundedCornerShape(cornerRadius)),
-        loading = {
-            Icon(
-                imageVector = fallbackIcon,
-                contentDescription = contentDescription,
-                tint = tint
-            )
-        },
-        error = {
-            Icon(
-                imageVector = fallbackIcon,
-                contentDescription = contentDescription,
-                tint = tint
-            )
-        }
+        modifier = modifier.clip(RoundedCornerShape(cornerRadius))
     )
 }

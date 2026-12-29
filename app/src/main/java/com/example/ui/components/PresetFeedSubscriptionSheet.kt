@@ -3,14 +3,13 @@ package com.example.ui.components
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -25,11 +24,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
@@ -129,179 +129,184 @@ fun PresetFeedSubscriptionSheet(
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = MaterialTheme.colorScheme.surface
     ) {
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 16.dp)
                 .navigationBarsPadding()
                 .imePadding()
+                .testTag("preset_feeds_lazy_column"),
+            contentPadding = PaddingValues(bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(MaterialTheme.colorScheme.primaryContainer),
-                        contentAlignment = Alignment.Center
+            item(key = "header") {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.RssFeed,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(20.dp)
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.RssFeed,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = strings.getString(R.string.feeds_sheet_title),
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        IconButton(
+                            onClick = onDismiss,
+                            modifier = Modifier.testTag("close_preset_feeds_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = strings.getString(R.string.action_close)
+                            )
+                        }
                     }
-                    Spacer(modifier = Modifier.width(10.dp))
+
                     Text(
-                        text = strings.getString(R.string.feeds_sheet_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        text = strings.getString(R.string.feeds_sheet_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                }
-                IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.testTag("close_preset_feeds_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = strings.getString(R.string.action_close)
-                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)
+                        ) {
+                            Text(
+                                text = strings.getString(
+                                    R.string.feeds_stats_summary,
+                                    subscribedCount,
+                                    feeds.size,
+                                    totalSubscribedPresets
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+
+                        OutlinedButton(
+                            onClick = { showAddPanel = !showAddPanel },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.testTag("toggle_add_feed_panel_button")
+                        ) {
+                            Icon(
+                                imageVector = if (showAddPanel) Icons.Default.Close else Icons.Default.Add,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = if (showAddPanel) strings.getString(R.string.action_cancel)
+                                else strings.getString(R.string.feeds_add_button),
+                                fontSize = 12.sp,
+                                maxLines = 1
+                            )
+                        }
+                    }
                 }
             }
 
-            Text(
-                text = strings.getString(R.string.feeds_sheet_subtitle),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)
-                ) {
-                    Text(
-                        text = strings.getString(
-                            R.string.feeds_stats_summary,
-                            subscribedCount,
-                            feeds.size,
-                            totalSubscribedPresets
+            item(key = "add_panel") {
+                AnimatedVisibility(visible = showAddPanel) {
+                    Card(
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
                         ),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                    )
-                }
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 2.dp, bottom = 4.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            TabRow(selectedTabIndex = selectedTab) {
+                                Tab(
+                                    selected = selectedTab == 0,
+                                    onClick = {
+                                        selectedTab = 0
+                                        onClearUrlError()
+                                    },
+                                    text = {
+                                        Text(
+                                            strings.getString(R.string.feeds_tab_custom),
+                                            fontSize = 13.sp,
+                                            maxLines = 1
+                                        )
+                                    },
+                                    modifier = Modifier.testTag("feed_tab_custom")
+                                )
+                                Tab(
+                                    selected = selectedTab == 1,
+                                    onClick = {
+                                        selectedTab = 1
+                                        onClearUrlError()
+                                    },
+                                    text = {
+                                        Text(
+                                            strings.getString(R.string.feeds_tab_url),
+                                            fontSize = 13.sp,
+                                            maxLines = 1
+                                        )
+                                    },
+                                    modifier = Modifier.testTag("feed_tab_url")
+                                )
+                            }
 
-                OutlinedButton(
-                    onClick = { showAddPanel = !showAddPanel },
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.testTag("toggle_add_feed_panel_button")
-                ) {
-                    Icon(
-                        imageVector = if (showAddPanel) Icons.Default.Close else Icons.Default.Add,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = if (showAddPanel) strings.getString(R.string.action_cancel)
-                        else strings.getString(R.string.feeds_add_button),
-                        fontSize = 12.sp,
-                        maxLines = 1
-                    )
-                }
-            }
+                            Spacer(modifier = Modifier.height(12.dp))
 
-            AnimatedVisibility(visible = showAddPanel) {
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-                    ),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 12.dp)
-                ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        TabRow(selectedTabIndex = selectedTab) {
-                            Tab(
-                                selected = selectedTab == 0,
-                                onClick = {
-                                    selectedTab = 0
-                                    onClearUrlError()
-                                },
-                                text = {
-                                    Text(
-                                        strings.getString(R.string.feeds_tab_custom),
-                                        fontSize = 13.sp,
-                                        maxLines = 1
-                                    )
-                                },
-                                modifier = Modifier.testTag("feed_tab_custom")
-                            )
-                            Tab(
-                                selected = selectedTab == 1,
-                                onClick = {
-                                    selectedTab = 1
-                                    onClearUrlError()
-                                },
-                                text = {
-                                    Text(
-                                        strings.getString(R.string.feeds_tab_url),
-                                        fontSize = 13.sp,
-                                        maxLines = 1
-                                    )
-                                },
-                                modifier = Modifier.testTag("feed_tab_url")
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        if (selectedTab == 0) {
-                            CustomPresetForm(
-                                onAdd = { preset ->
-                                    onAddCustomPreset(preset)
-                                    showAddPanel = false
-                                }
-                            )
-                        } else {
-                            UrlFeedForm(
-                                isFetching = isFetchingUrl,
-                                errorText = urlError,
-                                onClearError = onClearUrlError,
-                                onSubscribe = onSubscribeUrl
-                            )
+                            if (selectedTab == 0) {
+                                CustomPresetForm(
+                                    onAdd = { preset ->
+                                        onAddCustomPreset(preset)
+                                        showAddPanel = false
+                                    }
+                                )
+                            } else {
+                                UrlFeedForm(
+                                    isFetching = isFetchingUrl,
+                                    errorText = urlError,
+                                    onClearError = onClearUrlError,
+                                    onSubscribe = onSubscribeUrl
+                                )
+                            }
                         }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
-
-            feeds.forEach { feed ->
+            items(items = feeds, key = { it.id }) { feed ->
                 val isSubscribed = subscribedIds.contains(feed.id)
                 val isNew = newlySubscribedIds.contains(feed.id)
                 FeedSubscriptionCard(
@@ -316,7 +321,6 @@ fun PresetFeedSubscriptionSheet(
                         { onDeleteCustomFeed(feed) }
                     } else null
                 )
-                Spacer(modifier = Modifier.height(10.dp))
             }
         }
     }
@@ -588,7 +592,7 @@ private fun CustomPresetForm(
         OutlinedTextField(
             value = amountText,
             onValueChange = { input ->
-                if (input.isEmpty() || input.matches(Regex("^\\d*\\.?\\d{0,2}\$"))) {
+                if (input.isEmpty() || DECIMAL_AMOUNT_REGEX.matches(input)) {
                     amountText = input
                 }
             },
@@ -597,11 +601,17 @@ private fun CustomPresetForm(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             singleLine = true,
             shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("custom_preset_amount_input")
         )
 
+        FormSectionLabel(text = strings.getString(R.string.sheet_currency_label))
         Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             CurrencyManager.supportedCurrencies.forEach { curr ->
@@ -613,8 +623,12 @@ private fun CustomPresetForm(
             }
         }
 
+        FormSectionLabel(text = strings.getString(R.string.sheet_cycle_label))
         Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             BillingCycle.entries.forEach { c ->
@@ -626,8 +640,12 @@ private fun CustomPresetForm(
             }
         }
 
+        FormSectionLabel(text = strings.getString(R.string.sheet_category_label))
         Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             PresetCatalog.categories.filter { it != "全部" }.forEach { cat ->
@@ -642,51 +660,48 @@ private fun CustomPresetForm(
             }
         }
 
+        FormSectionLabel(text = strings.getString(R.string.sheet_icon_label))
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             PresetCatalog.iconKeyList.take(8).forEach { (key, _) ->
-                val isSelected = iconKey == key
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(
-                            if (isSelected) MaterialTheme.colorScheme.primaryContainer
-                            else MaterialTheme.colorScheme.surface
-                        )
-                        .clickable { iconKey = key },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = IconProvider.getIcon(key),
-                        contentDescription = strings.iconLabel(key),
-                        tint = if (isSelected) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
+                SelectableIconTile(
+                    icon = IconProvider.getIcon(key),
+                    contentDescription = strings.iconLabel(key),
+                    selected = iconKey == key,
+                    onClick = { iconKey = key },
+                    visualSize = 36.dp,
+                    iconSize = 18.dp,
+                    unselectedContainerColor = MaterialTheme.colorScheme.surface,
+                    showBorder = false,
+                    modifier = Modifier.testTag("custom_preset_icon_$key")
+                )
             }
         }
 
+        FormSectionLabel(text = strings.getString(R.string.sheet_color_label))
         Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            val colorLabelPrefix = strings.getString(R.string.sheet_color_label)
             PresetCatalog.accentColors.take(7).forEach { hex ->
                 val parsed = remember(hex) { Color(android.graphics.Color.parseColor(hex)) }
-                val isSelected = colorHex.equals(hex, ignoreCase = true)
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(CircleShape)
-                        .background(parsed)
-                        .then(
-                            if (isSelected) Modifier.border(2.5.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
-                            else Modifier
-                        )
-                        .clickable { colorHex = hex }
+                SelectableColorSwatch(
+                    color = parsed,
+                    contentDescription = "$colorLabelPrefix $hex",
+                    selected = colorHex.equals(hex, ignoreCase = true),
+                    onClick = { colorHex = hex },
+                    visualSize = 28.dp,
+                    selectedBorderWidth = 2.5.dp,
+                    showCheckIcon = false,
+                    modifier = Modifier.testTag("custom_preset_color_$hex")
                 )
             }
         }
