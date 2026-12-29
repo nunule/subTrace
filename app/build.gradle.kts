@@ -49,9 +49,13 @@ android {
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
       val releaseSigningConfig = signingConfigs.getByName("release")
-      if (releaseSigningConfig.storeFile?.exists() == true) {
-        signingConfig = releaseSigningConfig
-      }
+      val debugSigningConfig = signingConfigs.getByName("debugConfig")
+      signingConfig =
+        when {
+          releaseSigningConfig.storeFile?.exists() == true -> releaseSigningConfig
+          debugSigningConfig.storeFile?.exists() == true -> debugSigningConfig
+          else -> signingConfigs.getByName("debug")
+        }
     }
     debug {
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in

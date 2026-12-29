@@ -1,8 +1,9 @@
 # Build, test, and package Android APKs for SubTrace.
 #
-# Works out of the box with zero secrets configured (produces a Debug APK and an
-# unsigned Release APK). To produce a signed Release APK, configure the following
-# optional repository Secrets in GitHub (Settings -> Secrets and variables -> Actions):
+# Works out of the box with zero secrets configured (produces a Debug APK and a
+# directly installable Release APK signed with the debug keystore). To sign the
+# Release APK with a custom release upload key, configure the following optional
+# repository Secrets in GitHub (Settings -> Secrets and variables -> Actions):
 #   - KEYSTORE_BASE64   : Base64-encoded JKS/PKCS12 upload keystore file
 #   - KEYSTORE_PASSWORD : Password for the keystore
 #   - KEY_ALIAS         : Alias of the signing key inside the keystore
@@ -105,13 +106,13 @@ jobs:
             chmod 600 "$KEYSTORE_FILE"
             echo "KEYSTORE_PATH=${KEYSTORE_FILE}" >> "$GITHUB_ENV"
             echo "signed=true" >> "$GITHUB_OUTPUT"
-            echo "Release signing keystore decoded; will build a signed Release APK."
+            echo "Release signing keystore decoded; will sign Release APK with release key."
           else
             echo "signed=false" >> "$GITHUB_OUTPUT"
             if [ -n "$KEYSTORE_BASE64" ] || [ -n "$KEYSTORE_PASSWORD" ] || [ -n "$KEY_ALIAS" ] || [ -n "$KEY_PASSWORD" ]; then
-              echo "::warning::Only a subset of release signing secrets is configured (requires KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD). Building an unsigned Release APK."
+              echo "::warning::Only a subset of release signing secrets is configured (requires KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD). Falling back to debug keystore signing for the Release APK."
             else
-              echo "No release signing secrets configured; building an unsigned Release APK."
+              echo "No release signing secrets configured; falling back to debug keystore signing for the Release APK."
             fi
           fi
 
@@ -165,9 +166,9 @@ jobs:
               FOUND_APK=true
               SIZE=$(du -h "$apk" | cut -f1)
               if [ "$RELEASE_SIGNED" = "true" ]; then
-                SIGN_STATUS="Signed"
+                SIGN_STATUS="Signed (Release key)"
               else
-                SIGN_STATUS="Unsigned"
+                SIGN_STATUS="Signed (Debug key — installable)"
               fi
               echo "| Release | \`$(basename "$apk")\` | ${SIZE} | ${SIGN_STATUS} |"
             done
